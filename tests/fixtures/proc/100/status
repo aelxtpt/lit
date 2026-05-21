@@ -1,0 +1,11 @@
+Name:	fixture
+State:	S (sleeping)
+Pid:	100
+PPid:	1
+Uid:	1000	1000	1000	1000
+Gid:	1000	1000	1000	1000
+VmSize:	    2048 kB
+VmRSS:	    1024 kB
+Threads:	1
+CapPrm:	0000000000000000
+CapEff:	0000000000000000

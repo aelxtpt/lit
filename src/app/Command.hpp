@@ -1,0 +1,29 @@
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace lt
+{
+
+struct CommandLineOptions
+{
+    bool help = false;
+    bool version = false;
+    bool once = true;
+    bool watch = false;
+    bool json = false;
+    bool include_services = true;
+    bool include_startup = true;
+    bool include_connections = true;
+    std::size_t process_limit = 30;
+    int refresh_ms = 1000;
+    std::vector<std::string> errors;
+};
+
+CommandLineOptions parse_command_line(int argc, char** argv);
+std::string command_line_help();
+
+} // namespace lt

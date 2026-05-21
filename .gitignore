@@ -1,0 +1,33 @@
+# Build outputs
+build/
+build-*/
+cmake-build-*/
+out/
+
+# CMake/Ninja local files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+Testing/
+.ninja_deps
+.ninja_log
+
+# Local GUI/runtime state
+imgui.ini
+
+# Local smoke/test artifacts
+*-io-test.bin
+*.AppImage
+*.rpm
+*.deb
+*.tar.gz
+*.log
+.cache/
+
+# Editor/OS noise
+.idea/
+.vscode/
+*.swp
+*~
