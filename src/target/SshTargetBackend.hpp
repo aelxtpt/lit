@@ -31,6 +31,10 @@ public:
     [[nodiscard]] TargetCapabilities capabilities() const override;
     [[nodiscard]] SystemSnapshot sample(SampleOptions const& options) override;
     [[nodiscard]] ProcessDetails read_process_details(Pid pid) const override;
+    [[nodiscard]] ServiceDetails
+    read_service_details(UnitName const& name,
+                         std::string scope = "system",
+                         std::size_t journal_lines = 80) const override;
 
 private:
     [[nodiscard]] SystemSnapshot sample_remote(SampleOptions const& options) const;

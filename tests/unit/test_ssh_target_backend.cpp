@@ -29,8 +29,11 @@ SystemSnapshot remote_snapshot()
 
     snapshot.services.push_back(ServiceUnit{.name = "ssh.service",
                                             .scope = "system",
+                                            .load_state = "loaded",
                                             .active_state = "active",
-                                            .sub_state = "running"});
+                                            .sub_state = "running",
+                                            .description = "OpenSSH server",
+                                            .kind = "service"});
     return snapshot;
 }
 
@@ -142,6 +145,28 @@ void reads_process_details_from_snapshot()
             "remote details credentials mismatch");
 }
 
+void reads_service_details_from_snapshot()
+{
+    std::vector<std::string> captured;
+    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
+        captured = argv;
+        return SshCommandResult{0, snapshot_wire_text(remote_snapshot())};
+    });
+
+    auto const details = backend.read_service_details("ssh.service", "system");
+
+    require(!contains_arg(captured, "--no-services"), "service details snapshot should collect services");
+    require(contains_arg(captured, "--no-startup"), "service details snapshot should skip startup entries");
+    require(contains_arg(captured, "--no-connections"), "service details snapshot should skip connections");
+    require(details.name == "ssh.service", "remote service details name mismatch");
+    require(details.description == "OpenSSH server", "remote service details description mismatch");
+    require(details.load_state == "loaded", "remote service details load state mismatch");
+    require(details.active_state == "active", "remote service details active state mismatch");
+    require(details.sub_state == "running", "remote service details sub state mismatch");
+    require(details.unit_file_state == "service", "remote service details kind mismatch");
+    require(!details.status_lines.empty(), "remote service details should include status context");
+}
+
 void reports_remote_failures()
 {
     SshTargetBackend backend("user@host", "oitctl", [](std::vector<std::string> const&) {
@@ -170,6 +195,7 @@ void ssh_target_backend_tests(std::vector<Case>& cases)
     cases.push_back({"ssh target samples remote snapshot", samples_remote_snapshot});
     cases.push_back({"ssh target advertises process details", advertises_process_details});
     cases.push_back({"ssh target reads process details from snapshot", reads_process_details_from_snapshot});
+    cases.push_back({"ssh target reads service details from snapshot", reads_service_details_from_snapshot});
     cases.push_back({"ssh target reports remote failures", reports_remote_failures});
 }
 

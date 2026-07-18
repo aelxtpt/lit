@@ -84,8 +84,8 @@ Attach to a Linux host that already has `oitctl` available over SSH:
 Use `--remote-oitctl /path/to/oitctl` when the command is not in the remote
 login path. The local OIT process samples the remote host through OIT's internal
 snapshot protocol and renders it locally, including basic remote process
-details derived from the latest snapshot. This works from macOS hosts as long as
-the remote Linux host has a compatible `oitctl`.
+and service details derived from the latest snapshot. This works from macOS
+hosts as long as the remote Linux host has a compatible `oitctl`.
 
 On GUI builds:
 

@@ -222,6 +222,41 @@ ProcessDetails SshTargetBackend::read_process_details(Pid pid) const
     return details;
 }
 
+ServiceDetails
+SshTargetBackend::read_service_details(UnitName const& name, std::string scope, std::size_t) const
+{
+    SampleOptions options;
+    options.collect_services = true;
+    options.collect_startup = false;
+    options.collect_connections = false;
+    auto const snapshot = sample_remote(options);
+
+    ServiceDetails details;
+    details.name = name;
+    details.scope = std::move(scope);
+    details.description = name;
+    for (auto const& service : snapshot.services)
+    {
+        if (service.name != details.name || service.scope != details.scope)
+        {
+            continue;
+        }
+
+        details.description = service.description.empty() ? service.name : service.description;
+        details.load_state = service.load_state;
+        details.active_state = service.active_state;
+        details.sub_state = service.sub_state;
+        details.unit_file_state = service.kind;
+        details.status_lines.push_back("Remote snapshot service details from " + service.scope + " unit " +
+                                       service.name);
+        return details;
+    }
+
+    details.status_lines.push_back("Remote service not found in latest snapshot for " + details.scope + " unit " +
+                                   details.name);
+    return details;
+}
+
 SystemSnapshot SshTargetBackend::sample_remote(SampleOptions const& options) const
 {
     auto const argv = build_ssh_snapshot_argv(ssh_target_, remote_oitctl_, options);

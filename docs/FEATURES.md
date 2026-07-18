@@ -14,7 +14,7 @@
   semantics on every OS.
 - SSH Linux target backend that samples a remote `oitctl` through OIT's internal
   snapshot wire protocol, renders the remote snapshot locally, and exposes basic
-  remote process details from snapshot data.
+  remote process and service details from snapshot data.
 
 ## Linux Backend
 
@@ -65,9 +65,9 @@
 
 ## Known Parity Gaps
 
-- SSH remote Linux targets support snapshot monitoring and basic process details
-  today; deep process details, service details, and administrative actions still
-  require a local backend on the target host.
+- SSH remote Linux targets support snapshot monitoring plus basic process and
+  service details today; deep details and administrative actions still require a
+  local backend on the target host.
 - Linux eBPF, Linux cgroup freezer, Linux-style CPU affinity, fstrim, and
   drop-caches have no direct macOS equivalent and remain capability-gated or
   return explicit unsupported results.
