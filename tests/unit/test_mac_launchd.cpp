@@ -42,6 +42,32 @@ void parses_print_disabled_output()
     require(!states.at("com.example.disabled"), "disabled state mismatch");
 }
 
+void applies_print_details()
+{
+    ServiceDetails details;
+    details.name = "com.example.daemon";
+    details.scope = "system";
+    details.load_state = "loaded";
+
+    apply_launchd_print_details(details,
+                                {"system/com.example.daemon = {",
+                                 "\tpath = /Library/LaunchDaemons/com.example.daemon.plist",
+                                 "\ttype = LaunchDaemon",
+                                 "\tstate = not running",
+                                 "\tprogram = /Library/PrivilegedHelperTools/com.example.daemon",
+                                 "\tlast exit code = 5",
+                                 "}"});
+
+    require(details.fragment_path == "/Library/LaunchDaemons/com.example.daemon.plist",
+            "launchd fragment path mismatch");
+    require(details.unit_file_state == "LaunchDaemon", "launchd type mismatch");
+    require(details.active_state == "inactive", "launchd active state mismatch");
+    require(details.sub_state == "not running", "launchd sub state mismatch");
+    require(details.source_path == "/Library/PrivilegedHelperTools/com.example.daemon",
+            "launchd program path mismatch");
+    require(details.exec_main_status == "5", "launchd exit status mismatch");
+}
+
 void builds_service_commands()
 {
     std::string error;
@@ -128,6 +154,7 @@ void mac_launchd_tests(std::vector<Case>& cases)
     cases.push_back({"mac launchd validates labels", validates_launchd_labels});
     cases.push_back({"mac launchd maps domains", maps_launchd_domains});
     cases.push_back({"mac launchd parses print-disabled output", parses_print_disabled_output});
+    cases.push_back({"mac launchd applies print details", applies_print_details});
     cases.push_back({"mac launchd builds service commands", builds_service_commands});
     cases.push_back({"mac launchd rejects unsupported service semantics", rejects_unsupported_service_semantics});
     cases.push_back({"mac launchd builds startup commands from plist paths", builds_startup_commands_from_plist_paths});

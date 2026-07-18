@@ -4,6 +4,7 @@
 #include <cstring>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
 
 namespace lt
 {
@@ -26,6 +27,35 @@ std::string trim(std::string value)
 
     auto const end = value.find_last_not_of(" \t\r\n");
     return value.substr(start, end - start + 1);
+}
+
+std::string lowercase(std::string value)
+{
+    for (char& c : value)
+    {
+        if (c >= 'A' && c <= 'Z')
+        {
+            c = static_cast<char>(c - 'A' + 'a');
+        }
+    }
+    return value;
+}
+
+std::optional<std::pair<std::string, std::string>> parse_launchd_assignment(std::string const& line)
+{
+    auto const separator = line.find('=');
+    if (separator == std::string::npos)
+    {
+        return std::nullopt;
+    }
+
+    auto key = trim(line.substr(0, separator));
+    auto value = trim(line.substr(separator + 1));
+    if (key.empty() || value == "{")
+    {
+        return std::nullopt;
+    }
+    return std::pair{std::move(key), std::move(value)};
 }
 
 std::string unsupported_launchd_semantics(std::string_view action)
@@ -246,6 +276,58 @@ std::map<std::string, bool> parse_launchd_enabled_states(std::vector<std::string
     }
 
     return states;
+}
+
+void apply_launchd_print_details(ServiceDetails& details, std::vector<std::string> const& lines)
+{
+    for (auto const& line : lines)
+    {
+        auto const assignment = parse_launchd_assignment(line);
+        if (!assignment)
+        {
+            continue;
+        }
+
+        auto const& key = assignment->first;
+        auto const& value = assignment->second;
+        if (key == "path")
+        {
+            details.fragment_path = value;
+        }
+        else if (key == "type")
+        {
+            details.unit_file_state = value;
+        }
+        else if (key == "program")
+        {
+            details.source_path = value;
+        }
+        else if (key == "state")
+        {
+            auto const state = lowercase(value);
+            details.sub_state = value;
+            if (state == "running")
+            {
+                details.active_state = "active";
+            }
+            else if (state == "not running" || state == "exited")
+            {
+                details.active_state = "inactive";
+            }
+            else
+            {
+                details.active_state = value;
+            }
+        }
+        else if (key == "pid")
+        {
+            details.main_pid = value;
+        }
+        else if (key == "last exit code")
+        {
+            details.exec_main_status = value;
+        }
+    }
 }
 
 std::optional<MacLaunchdCommand> build_launchd_service_command(TargetServiceActionRequest const& request,

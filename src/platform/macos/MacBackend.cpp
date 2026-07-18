@@ -1024,6 +1024,10 @@ ServiceDetails LocalMacBackend::read_service_details(UnitName const& name, std::
     {
         details.status_lines.push_back("launchd details are unavailable for " + name);
     }
+    else
+    {
+        apply_launchd_print_details(details, details.status_lines);
+    }
 
     return details;
 }
