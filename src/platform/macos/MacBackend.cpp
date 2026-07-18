@@ -944,9 +944,11 @@ ProcessDetails LocalMacBackend::read_process_details(Pid pid) const
     {
         if (process.pid == pid)
         {
+            MacProcessDetailsProvider process_details;
             details.info = process;
             details.fds = read_fds(pid);
-            details.threads = MacProcessDetailsProvider().read_threads(pid);
+            details.threads = process_details.read_threads(pid);
+            details.maps = process_details.read_maps(pid);
             details.sockets = read_process_sockets(process);
             details.credentials.real_uid = process.uid;
             details.credentials.effective_uid = process.uid;

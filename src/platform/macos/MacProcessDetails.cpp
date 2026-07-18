@@ -4,6 +4,7 @@
 #include <cstring>
 #include <libproc.h>
 #include <limits>
+#include <mach/vm_prot.h>
 #include <optional>
 #include <sys/proc_info.h>
 #include <vector>
@@ -15,6 +16,7 @@ namespace
 
 constexpr double thread_cpu_usage_scale = 1000.0;
 constexpr std::size_t max_thread_id_capacity = 65536;
+constexpr std::size_t max_memory_regions = 262144;
 
 std::string fixed_c_string(char const* value, std::size_t max_size)
 {
@@ -86,6 +88,25 @@ std::optional<MacThreadProperties> thread_properties(Pid pid, uint64_t thread_id
     return properties;
 }
 
+std::optional<MacMemoryRegionProperties> memory_region_properties(Pid pid, uint64_t address)
+{
+    proc_regionwithpathinfo info{};
+    int const bytes = proc_pidinfo(pid, PROC_PIDREGIONPATHINFO, address, &info, PROC_PIDREGIONPATHINFO_SIZE);
+    if (bytes != PROC_PIDREGIONPATHINFO_SIZE)
+    {
+        return std::nullopt;
+    }
+
+    MacMemoryRegionProperties properties;
+    properties.address = info.prp_prinfo.pri_address;
+    properties.size = info.prp_prinfo.pri_size;
+    properties.protection = info.prp_prinfo.pri_protection;
+    properties.offset = info.prp_prinfo.pri_offset;
+    properties.inode = info.prp_vip.vip_vi.vi_stat.vst_ino;
+    properties.path = fixed_c_string(info.prp_vip.vip_path, sizeof(info.prp_vip.vip_path));
+    return properties;
+}
+
 Tid model_thread_id(uint64_t thread_id)
 {
     if (thread_id > static_cast<uint64_t>(std::numeric_limits<Tid>::max()))
@@ -94,6 +115,16 @@ Tid model_thread_id(uint64_t thread_id)
     }
 
     return static_cast<Tid>(thread_id);
+}
+
+uint64_t memory_region_end(MacMemoryRegionProperties const& properties)
+{
+    if (std::numeric_limits<uint64_t>::max() - properties.address < properties.size)
+    {
+        return std::numeric_limits<uint64_t>::max();
+    }
+
+    return properties.address + properties.size;
 }
 
 } // namespace
@@ -129,6 +160,27 @@ ThreadInfo mac_thread_info_from_properties(MacThreadProperties const& properties
     return thread;
 }
 
+std::string mac_memory_permissions(uint32_t protection)
+{
+    std::string permissions;
+    permissions.push_back((protection & VM_PROT_READ) != 0 ? 'r' : '-');
+    permissions.push_back((protection & VM_PROT_WRITE) != 0 ? 'w' : '-');
+    permissions.push_back((protection & VM_PROT_EXECUTE) != 0 ? 'x' : '-');
+    return permissions;
+}
+
+MemoryMapInfo mac_memory_map_from_properties(MacMemoryRegionProperties const& properties)
+{
+    MemoryMapInfo map;
+    map.start = properties.address;
+    map.end = memory_region_end(properties);
+    map.permissions = mac_memory_permissions(properties.protection);
+    map.offset = properties.offset;
+    map.inode = properties.inode;
+    map.path = properties.path;
+    return map;
+}
+
 std::vector<ThreadInfo> MacProcessDetailsProvider::read_threads(Pid pid) const
 {
     std::vector<ThreadInfo> threads;
@@ -147,6 +199,32 @@ std::vector<ThreadInfo> MacProcessDetailsProvider::read_threads(Pid pid) const
         return lhs.tid < rhs.tid;
     });
     return threads;
+}
+
+std::vector<MemoryMapInfo> MacProcessDetailsProvider::read_maps(Pid pid) const
+{
+    std::vector<MemoryMapInfo> maps;
+    uint64_t address = 0;
+    for (std::size_t count = 0; count < max_memory_regions; ++count)
+    {
+        auto properties = memory_region_properties(pid, address);
+        if (!properties || properties->size == 0)
+        {
+            break;
+        }
+
+        maps.push_back(mac_memory_map_from_properties(*properties));
+
+        auto const next = memory_region_end(*properties);
+        if (next <= address)
+        {
+            break;
+        }
+
+        address = next;
+    }
+
+    return maps;
 }
 
 } // namespace lt

@@ -45,9 +45,9 @@
 
 - Process list from `libproc`, including PID, PPID, user, state, executable path,
   memory, FD count, thread count, priority, nice, and system-process detection.
-- Process details with parent/children, per-thread scheduler state, vnode file
-  descriptors, socket file descriptors, process credentials, and cwd when
-  permitted.
+- Process details with parent/children, per-thread scheduler state, memory
+  maps, vnode file descriptors, socket file descriptors, process credentials,
+  and cwd when permitted.
 - Process actions: terminate, kill, stop, resume, process group signals, process
   tree signals, and nice/priority changes.
 - Performance snapshot from Mach, `sysctl`, `getmntinfo`, and `getifaddrs`:

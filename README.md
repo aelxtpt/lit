@@ -10,8 +10,9 @@ GUI target is available.
 
 - Linux: local backend with process, performance, systemd, startup, network,
   disk, sensor, GPU, action, and optional eBPF collectors.
-- macOS: local backend foundation with processes, process/thread details,
-  process signals, priority changes, performance, launchd inventory and safe
+- macOS: local backend foundation with processes, process/thread/memory-map
+  details, process signals, priority changes, performance, launchd inventory
+  and safe
   start/stop/restart/enable/disable actions, startup plist inventory and
   launchd enable/disable actions, validated plist editing for editable startup
   entries, mounts, network interfaces, socket inventory, and IOKit GPU

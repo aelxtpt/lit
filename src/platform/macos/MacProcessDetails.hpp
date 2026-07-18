@@ -18,13 +18,26 @@ struct MacThreadProperties
     int priority = 0;
 };
 
+struct MacMemoryRegionProperties
+{
+    uint64_t address = 0;
+    uint64_t size = 0;
+    uint32_t protection = 0;
+    uint64_t offset = 0;
+    uint64_t inode = 0;
+    std::string path;
+};
+
 [[nodiscard]] std::string mac_thread_state_name(int state);
 [[nodiscard]] ThreadInfo mac_thread_info_from_properties(MacThreadProperties const& properties);
+[[nodiscard]] std::string mac_memory_permissions(uint32_t protection);
+[[nodiscard]] MemoryMapInfo mac_memory_map_from_properties(MacMemoryRegionProperties const& properties);
 
 class MacProcessDetailsProvider
 {
 public:
     [[nodiscard]] std::vector<ThreadInfo> read_threads(Pid pid) const;
+    [[nodiscard]] std::vector<MemoryMapInfo> read_maps(Pid pid) const;
 };
 
 } // namespace lt
