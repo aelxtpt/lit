@@ -232,7 +232,9 @@ if(OIT_PLATFORM_LINUX
 
   add_executable(oit-gui
     src/gui/main_gui.cpp
+    src/gui/GuiActionWorkers.cpp
     src/gui/GuiApp.cpp
+    src/gui/GuiWorkers.cpp
     src/gui/UiKit.cpp)
   target_link_libraries(oit-gui PRIVATE oit_core imgui_vendor)
   target_compile_definitions(oit-gui PRIVATE
@@ -349,8 +351,12 @@ if(OIT_CLANG_FORMAT)
     src/core/RingBuffer.hpp
     src/core/Severity.cpp
     src/core/Severity.hpp
+    src/gui/GuiActionWorkers.cpp
+    src/gui/GuiActionWorkers.hpp
     src/gui/GuiApp.cpp
     src/gui/GuiApp.hpp
+    src/gui/GuiWorkers.cpp
+    src/gui/GuiWorkers.hpp
     src/gui/main_gui.cpp
     src/gui/UiKit.cpp
     src/gui/UiKit.hpp
