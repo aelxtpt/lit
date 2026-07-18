@@ -73,6 +73,10 @@ int App::run()
             {
                 action.service_override.content = read_stdin_text();
             }
+            if (action.kind == TargetActionKind::startup && action.startup_content_from_stdin)
+            {
+                action.startup.content = read_stdin_text();
+            }
 
             auto const result = run_target_action(*target_, action);
             std::cout << result.message << "\n";

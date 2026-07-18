@@ -299,6 +299,7 @@ TargetCapabilities SshTargetBackend::capabilities() const
     capabilities.service_actions = true;
     capabilities.service_overrides = true;
     capabilities.startup_entries = true;
+    capabilities.startup_actions = true;
     capabilities.connections = true;
     capabilities.bpf_events = true;
     capabilities.sensors = true;
@@ -411,6 +412,17 @@ SshTargetBackend::write_service_override(UnitName const& name, std::string scope
 {
     auto const argv = ssh_argv(ssh_target_, build_remote_service_override_argv(remote_oitctl_, name, scope));
     return run_remote_action(argv, content, true);
+}
+
+ActionResult SshTargetBackend::run_startup_action(TargetStartupActionRequest const& request) const
+{
+    auto const argv = ssh_argv(ssh_target_, build_remote_startup_action_argv(remote_oitctl_, request));
+    if (request.action == TargetStartupAction::save)
+    {
+        return run_remote_action(argv, request.content, true);
+    }
+
+    return run_remote_action(argv);
 }
 
 ActionResult SshTargetBackend::run_disk_action(TargetDiskAction action) const

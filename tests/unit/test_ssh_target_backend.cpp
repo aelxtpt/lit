@@ -132,6 +132,7 @@ void advertises_remote_linux_capabilities()
     require(capabilities.disk_actions, "ssh target should advertise disk actions");
     require(capabilities.service_actions, "ssh target should advertise service actions");
     require(capabilities.service_overrides, "ssh target should advertise service overrides");
+    require(capabilities.startup_actions, "ssh target should advertise startup actions");
     require(capabilities.bpf_events, "ssh target should advertise bpf event snapshots");
     require(capabilities.sensors, "ssh target should advertise sensor snapshots");
     require(capabilities.gpus, "ssh target should advertise gpu snapshots");
@@ -267,6 +268,65 @@ void writes_remote_service_override()
     require(result.message.find("override saved") != std::string::npos, "remote service override message mismatch");
 }
 
+void runs_remote_startup_enable()
+{
+    std::vector<std::string> captured;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
+        return SshCommandResult{0, "enabled /home/alex/.config/autostart/demo.desktop\n"};
+    });
+
+    TargetStartupActionRequest request;
+    request.action = TargetStartupAction::enable;
+    request.path = "/home/alex/.config/autostart/demo.desktop";
+    auto const result = backend.run_startup_action(request);
+
+    std::vector<std::string> const expected = {"ssh",
+                                               "user@host",
+                                               "oitctl",
+                                               "--remote-action-v1",
+                                               "startup",
+                                               "enable",
+                                               "--path",
+                                               "/home/alex/.config/autostart/demo.desktop"};
+    require(captured == expected, "remote startup enable argv mismatch");
+    require(result.ok, "remote startup enable should succeed");
+    require(result.message.find("enabled") != std::string::npos, "remote startup enable message mismatch");
+}
+
+void saves_remote_startup_entry()
+{
+    std::vector<std::string> captured;
+    std::string captured_input;
+    bool captured_pipe_stdin = false;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
+        captured_input = request.input;
+        captured_pipe_stdin = request.pipe_stdin;
+        return SshCommandResult{0, "desktop entry saved\n"};
+    });
+
+    TargetStartupActionRequest request;
+    request.action = TargetStartupAction::save;
+    request.path = "/home/alex/.config/autostart/demo app.desktop";
+    request.content = "[Desktop Entry]\nName=Demo\n";
+    auto const result = backend.run_startup_action(request);
+
+    std::vector<std::string> const expected = {"ssh",
+                                               "user@host",
+                                               "oitctl",
+                                               "--remote-action-v1",
+                                               "startup",
+                                               "save",
+                                               "--path",
+                                               "'/home/alex/.config/autostart/demo app.desktop'",
+                                               "--stdin"};
+    require(captured == expected, "remote startup save argv mismatch");
+    require(captured_input == request.content, "remote startup save stdin mismatch");
+    require(captured_pipe_stdin, "remote startup save should pipe stdin");
+    require(result.ok, "remote startup save should succeed");
+}
+
 void quotes_remote_service_action_arguments()
 {
     std::vector<std::string> captured;
@@ -333,6 +393,8 @@ void ssh_target_backend_tests(std::vector<Case>& cases)
     cases.push_back({"ssh target runs remote process action", runs_remote_process_action});
     cases.push_back({"ssh target runs remote service action", runs_remote_service_action});
     cases.push_back({"ssh target writes remote service override", writes_remote_service_override});
+    cases.push_back({"ssh target runs remote startup enable", runs_remote_startup_enable});
+    cases.push_back({"ssh target saves remote startup entry", saves_remote_startup_entry});
     cases.push_back({"ssh target quotes remote service action arguments", quotes_remote_service_action_arguments});
     cases.push_back({"ssh target reports remote action failures", reports_remote_action_failures});
     cases.push_back({"ssh target reports remote failures", reports_remote_failures});

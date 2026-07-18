@@ -88,6 +88,18 @@ void parse_remote_action(CommandLineOptions& options, int argc, char** argv, int
 
         command.kind = TargetActionKind::service_override;
     }
+    else if (kind == "startup")
+    {
+        auto const parsed = parse_target_startup_action(action);
+        if (!parsed)
+        {
+            options.errors.emplace_back("unknown startup action: " + std::string(action));
+            return;
+        }
+
+        command.kind = TargetActionKind::startup;
+        command.startup.action = *parsed;
+    }
     else if (kind == "disk")
     {
         auto const parsed = parse_target_disk_action(action);
@@ -142,6 +154,16 @@ void validate_remote_action(CommandLineOptions& options)
             if (!action.service_override.content_from_stdin)
             {
                 options.errors.emplace_back("--remote-action-v1 service-override requires --stdin");
+            }
+            break;
+        case TargetActionKind::startup:
+            if (action.startup.path.empty())
+            {
+                options.errors.emplace_back("--remote-action-v1 startup requires --path");
+            }
+            if (action.startup.action == TargetStartupAction::save && !action.startup_content_from_stdin)
+            {
+                options.errors.emplace_back("--remote-action-v1 startup save requires --stdin");
             }
             break;
         case TargetActionKind::disk:
@@ -387,13 +409,47 @@ CommandLineOptions parse_command_line(int argc, char** argv)
         }
         else if (arg == "--stdin")
         {
-            if (!options.action || options.action->kind != TargetActionKind::service_override)
+            if (!options.action)
             {
-                options.errors.emplace_back("--stdin requires --remote-action-v1 service-override");
+                options.errors.emplace_back("--stdin requires --remote-action-v1 service-override or startup save");
                 continue;
             }
 
-            options.action->service_override.content_from_stdin = true;
+            if (options.action->kind == TargetActionKind::service_override)
+            {
+                options.action->service_override.content_from_stdin = true;
+                continue;
+            }
+
+            if (options.action->kind == TargetActionKind::startup &&
+                options.action->startup.action == TargetStartupAction::save)
+            {
+                options.action->startup_content_from_stdin = true;
+                continue;
+            }
+
+            options.errors.emplace_back("--stdin requires --remote-action-v1 service-override or startup save");
+        }
+        else if (arg == "--path")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--path requires a startup entry path");
+                continue;
+            }
+            std::string_view const value(argv[++i]);
+            if (value.empty() || value.front() == '-')
+            {
+                options.errors.emplace_back("--path requires a startup entry path");
+                continue;
+            }
+            if (!options.action || options.action->kind != TargetActionKind::startup)
+            {
+                options.errors.emplace_back("--path requires --remote-action-v1 startup");
+                continue;
+            }
+
+            options.action->startup.path = std::string(value);
         }
         else if (arg == "--processes" || arg == "-n")
         {

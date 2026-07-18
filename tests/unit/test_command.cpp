@@ -108,6 +108,42 @@ void parses_remote_service_override_action()
     require(options.action->service_override.content_from_stdin, "remote service override stdin flag mismatch");
 }
 
+void parses_remote_startup_save_action()
+{
+    auto options = parse({"oitctl",
+                          "--remote-action-v1",
+                          "startup",
+                          "save",
+                          "--path",
+                          "/home/alex/.config/autostart/demo.desktop",
+                          "--stdin"});
+
+    require(options.errors.empty(), "remote startup save action should parse without errors");
+    require(options.action.has_value(), "remote startup save action should be set");
+    require(options.action->kind == TargetActionKind::startup, "remote startup save kind mismatch");
+    require(options.action->startup.action == TargetStartupAction::save, "remote startup save action mismatch");
+    require(options.action->startup.path == "/home/alex/.config/autostart/demo.desktop",
+            "remote startup save path mismatch");
+    require(options.action->startup_content_from_stdin, "remote startup save stdin flag mismatch");
+}
+
+void parses_remote_startup_enable_action()
+{
+    auto options = parse({"oitctl",
+                          "--remote-action-v1",
+                          "startup",
+                          "enable",
+                          "--path",
+                          "/home/alex/.config/autostart/demo.desktop"});
+
+    require(options.errors.empty(), "remote startup enable action should parse without errors");
+    require(options.action.has_value(), "remote startup enable action should be set");
+    require(options.action->kind == TargetActionKind::startup, "remote startup enable kind mismatch");
+    require(options.action->startup.action == TargetStartupAction::enable, "remote startup enable action mismatch");
+    require(options.action->startup.path == "/home/alex/.config/autostart/demo.desktop",
+            "remote startup enable path mismatch");
+}
+
 void rejects_remote_process_action_without_pid()
 {
     auto options = parse({"oitctl", "--remote-action-v1", "process", "terminate"});
@@ -120,6 +156,17 @@ void rejects_remote_service_override_without_stdin()
     require(!options.errors.empty(), "remote service override without stdin should produce an error");
 }
 
+void rejects_remote_startup_save_without_stdin()
+{
+    auto options = parse({"oitctl",
+                          "--remote-action-v1",
+                          "startup",
+                          "save",
+                          "--path",
+                          "/home/alex/.config/autostart/demo.desktop"});
+    require(!options.errors.empty(), "remote startup save without stdin should produce an error");
+}
+
 } // namespace
 
 void command_tests(std::vector<Case>& cases)
@@ -130,9 +177,12 @@ void command_tests(std::vector<Case>& cases)
     cases.push_back({"command parses remote process action", parses_remote_process_action});
     cases.push_back({"command parses remote service action", parses_remote_service_action});
     cases.push_back({"command parses remote service override action", parses_remote_service_override_action});
+    cases.push_back({"command parses remote startup save action", parses_remote_startup_save_action});
+    cases.push_back({"command parses remote startup enable action", parses_remote_startup_enable_action});
     cases.push_back({"command rejects remote process action without pid", rejects_remote_process_action_without_pid});
     cases.push_back({"command rejects remote service override without stdin",
                      rejects_remote_service_override_without_stdin});
+    cases.push_back({"command rejects remote startup save without stdin", rejects_remote_startup_save_without_stdin});
 }
 
 } // namespace lt::test

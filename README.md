@@ -90,9 +90,9 @@ Use `--remote-oitctl /path/to/oitctl` when the command is not in the remote
 login path. The local OIT process samples the remote host through OIT's internal
 snapshot protocol and renders it locally, including basic remote process
 and service details derived from the latest snapshot. GUI process, service,
-systemd override, and disk actions are transported to the remote `oitctl` and
-run against the Linux backend there. This works from macOS hosts as long as the
-remote Linux host has a compatible `oitctl`.
+systemd override, startup, and disk actions are transported to the remote
+`oitctl` and run against the Linux backend there. This works from macOS hosts as
+long as the remote Linux host has a compatible `oitctl`.
 
 On GUI builds:
 
@@ -130,10 +130,10 @@ OIT degrades gracefully when it cannot access privileged data.
 
 Remote SSH targets provide structured telemetry, including processes,
 performance, disks, connections, sensors, GPUs, eBPF snapshot data, and basic
-process/service details. Process, service, and disk actions run on the remote
-Linux host through its `oitctl`; systemd override writes are sent over SSH stdin.
-They require the same remote privileges and a compatible OIT version on that
-host.
+process/service details. Process, service, startup, and disk actions run on the
+remote Linux host through its `oitctl`; systemd override writes and startup-entry
+saves are sent over SSH stdin. They require the same remote privileges and a
+compatible OIT version on that host.
 
 ## Packaging
 

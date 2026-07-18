@@ -146,6 +146,23 @@ std::optional<TargetDiskAction> parse_target_disk_action(std::string_view value)
     return std::nullopt;
 }
 
+std::optional<TargetStartupAction> parse_target_startup_action(std::string_view value)
+{
+    if (value == "enable")
+    {
+        return TargetStartupAction::enable;
+    }
+    if (value == "disable")
+    {
+        return TargetStartupAction::disable;
+    }
+    if (value == "save")
+    {
+        return TargetStartupAction::save;
+    }
+    return std::nullopt;
+}
+
 std::string target_process_action_token(TargetProcessAction action)
 {
     switch (action)
@@ -200,6 +217,20 @@ std::string target_service_action_token(TargetServiceAction action)
             return "unmask";
         case TargetServiceAction::preset:
             return "preset";
+    }
+    return "unknown";
+}
+
+std::string target_startup_action_token(TargetStartupAction action)
+{
+    switch (action)
+    {
+        case TargetStartupAction::enable:
+            return "enable";
+        case TargetStartupAction::disable:
+            return "disable";
+        case TargetStartupAction::save:
+            return "save";
     }
     return "unknown";
 }
@@ -276,6 +307,8 @@ ActionResult run_target_action(TargetBackend const& target, TargetActionCommand 
             return target.write_service_override(command.service_override.unit,
                                                  command.service_override.scope,
                                                  command.service_override.content);
+        case TargetActionKind::startup:
+            return target.run_startup_action(command.startup);
         case TargetActionKind::disk:
             return target.run_disk_action(command.disk);
         case TargetActionKind::none:
@@ -326,6 +359,20 @@ build_remote_service_override_argv(std::string const& remote_oitctl, UnitName co
     argv.push_back("--scope");
     argv.push_back(scope);
     argv.push_back("--stdin");
+    return argv;
+}
+
+std::vector<std::string>
+build_remote_startup_action_argv(std::string const& remote_oitctl, TargetStartupActionRequest const& request)
+{
+    std::vector<std::string> argv;
+    append_base_action(argv, remote_oitctl, "startup", target_startup_action_token(request.action));
+    argv.push_back("--path");
+    argv.push_back(request.path);
+    if (request.action == TargetStartupAction::save)
+    {
+        argv.push_back("--stdin");
+    }
     return argv;
 }
 

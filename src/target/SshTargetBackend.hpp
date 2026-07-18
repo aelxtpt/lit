@@ -46,6 +46,7 @@ public:
     [[nodiscard]] ActionResult run_service_action(TargetServiceActionRequest const& request) const override;
     [[nodiscard]] ActionResult
     write_service_override(UnitName const& name, std::string scope, std::string const& content) const override;
+    [[nodiscard]] ActionResult run_startup_action(TargetStartupActionRequest const& request) const override;
     [[nodiscard]] ActionResult run_disk_action(TargetDiskAction action) const override;
 
 private:
