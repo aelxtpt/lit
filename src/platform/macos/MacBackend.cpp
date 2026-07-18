@@ -804,6 +804,13 @@ std::vector<ServiceUnit> LocalMacBackend::list_launchd_units() const
 
 std::vector<StartupEntry> LocalMacBackend::list_startup_entries() const
 {
+    auto const user_enabled_states =
+            parse_launchd_enabled_states(run_command_lines("/bin/launchctl print-disabled " +
+                                                           launchd_domain_for_scope("user") + " 2>/dev/null"));
+    auto const system_enabled_states =
+            parse_launchd_enabled_states(run_command_lines("/bin/launchctl print-disabled " +
+                                                           launchd_domain_for_scope("system") + " 2>/dev/null"));
+
     std::vector<std::pair<std::filesystem::path, std::string>> roots = {
             {"/System/Library/LaunchAgents", "launch-agent-system"},
             {"/System/Library/LaunchDaemons", "launch-daemon-system"},
@@ -834,7 +841,15 @@ std::vector<StartupEntry> LocalMacBackend::list_startup_entries() const
             startup.path = entry.path().string();
             auto const scope = launchd_scope_for_plist_path(startup.path);
             startup.command = "launchctl bootstrap " + launchd_domain_for_scope(scope) + " " + startup.path;
-            startup.enabled = true;
+            auto const& enabled_states = scope == "system" ? system_enabled_states : user_enabled_states;
+            if (auto const state = enabled_states.find(startup.name); state != enabled_states.end())
+            {
+                startup.enabled = state->second;
+            }
+            else
+            {
+                startup.enabled = true;
+            }
             entries.push_back(std::move(startup));
         }
         error.clear();

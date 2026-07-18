@@ -3,6 +3,7 @@
 #include "target/TargetBackend.hpp"
 
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -23,6 +24,7 @@ struct MacLaunchdCommand
 [[nodiscard]] std::string launchd_scope_for_plist_path(std::filesystem::path const& path);
 [[nodiscard]] std::string launchd_target(std::string_view scope, std::string_view label);
 [[nodiscard]] std::optional<std::string> launchd_label_from_plist_path(std::filesystem::path const& path);
+[[nodiscard]] std::map<std::string, bool> parse_launchd_enabled_states(std::vector<std::string> const& lines);
 
 [[nodiscard]] std::optional<MacLaunchdCommand>
 build_launchd_service_command(TargetServiceActionRequest const& request, std::string& error);

@@ -29,6 +29,19 @@ void maps_launchd_domains()
             "user launchd target mismatch");
 }
 
+void parses_print_disabled_output()
+{
+    auto const states = parse_launchd_enabled_states({"",
+                                                      "\tdisabled services = {",
+                                                      "\t\t\"com.example.enabled\" => enabled",
+                                                      "\t\t\"com.example.disabled\" => disabled",
+                                                      "\t\tmalformed",
+                                                      "\t}"});
+    require(states.size() == 2, "expected two parsed launchd states");
+    require(states.at("com.example.enabled"), "enabled state mismatch");
+    require(!states.at("com.example.disabled"), "disabled state mismatch");
+}
+
 void builds_service_commands()
 {
     std::string error;
@@ -114,6 +127,7 @@ void mac_launchd_tests(std::vector<Case>& cases)
 {
     cases.push_back({"mac launchd validates labels", validates_launchd_labels});
     cases.push_back({"mac launchd maps domains", maps_launchd_domains});
+    cases.push_back({"mac launchd parses print-disabled output", parses_print_disabled_output});
     cases.push_back({"mac launchd builds service commands", builds_service_commands});
     cases.push_back({"mac launchd rejects unsupported service semantics", rejects_unsupported_service_semantics});
     cases.push_back({"mac launchd builds startup commands from plist paths", builds_startup_commands_from_plist_paths});

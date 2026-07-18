@@ -16,6 +16,18 @@ struct CommandExit
     std::string error;
 };
 
+std::string trim(std::string value)
+{
+    auto const start = value.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos)
+    {
+        return {};
+    }
+
+    auto const end = value.find_last_not_of(" \t\r\n");
+    return value.substr(start, end - start + 1);
+}
+
 std::string unsupported_launchd_semantics(std::string_view action)
 {
     return "macOS launchd does not support systemd " + std::string(action) + " semantics";
@@ -196,6 +208,44 @@ std::optional<std::string> launchd_label_from_plist_path(std::filesystem::path c
     }
 
     return label;
+}
+
+std::map<std::string, bool> parse_launchd_enabled_states(std::vector<std::string> const& lines)
+{
+    std::map<std::string, bool> states;
+    for (auto const& line : lines)
+    {
+        auto const label_begin = line.find('"');
+        if (label_begin == std::string::npos)
+        {
+            continue;
+        }
+
+        auto const label_end = line.find('"', label_begin + 1);
+        if (label_end == std::string::npos)
+        {
+            continue;
+        }
+
+        auto const arrow = line.find("=>", label_end + 1);
+        if (arrow == std::string::npos)
+        {
+            continue;
+        }
+
+        auto const label = line.substr(label_begin + 1, label_end - label_begin - 1);
+        auto const state = trim(line.substr(arrow + 2));
+        if (state == "enabled")
+        {
+            states[label] = true;
+        }
+        else if (state == "disabled")
+        {
+            states[label] = false;
+        }
+    }
+
+    return states;
 }
 
 std::optional<MacLaunchdCommand> build_launchd_service_command(TargetServiceActionRequest const& request,
