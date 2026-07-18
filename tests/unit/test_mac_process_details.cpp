@@ -2,14 +2,45 @@
 #include "platform/macos/MacProcessDetails.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <mach/vm_prot.h>
+#include <string>
 #include <sys/proc_info.h>
 #include <unistd.h>
+#include <vector>
 
 namespace lt::test
 {
 namespace
 {
+
+std::vector<char> procargs_buffer(std::vector<std::string> const& argv, std::vector<std::string> const& environment)
+{
+    std::vector<char> buffer(sizeof(int), '\0');
+    auto const argc = static_cast<int>(argv.size());
+    std::memcpy(buffer.data(), &argc, sizeof(argc));
+
+    auto append_c_string = [&](std::string const& value) {
+        buffer.insert(buffer.end(), value.begin(), value.end());
+        buffer.push_back('\0');
+    };
+
+    append_c_string(argv.empty() ? "/bin/test" : argv.front());
+    buffer.push_back('\0');
+    buffer.push_back('\0');
+    for (auto const& arg : argv)
+    {
+        append_c_string(arg);
+    }
+
+    for (auto const& item : environment)
+    {
+        append_c_string(item);
+    }
+
+    buffer.push_back('\0');
+    return buffer;
+}
 
 void maps_thread_properties()
 {
@@ -87,6 +118,31 @@ void reads_current_process_maps()
             "mac process memory maps should expose positive ranges");
 }
 
+void parses_procargs_environment()
+{
+    auto const environment = mac_environment_from_procargs(
+            procargs_buffer({"/bin/app", "--mode", "inspect"}, {"A=1", "EMPTY=", "IGNORED", "B=two=parts"}));
+
+    require(environment.size() == 3, "mac procargs environment size mismatch");
+    require(environment.at("A") == "1", "mac procargs environment A mismatch");
+    require(environment.at("EMPTY").empty(), "mac procargs empty environment value mismatch");
+    require(environment.at("B") == "two=parts", "mac procargs environment B mismatch");
+}
+
+void rejects_truncated_procargs_environment()
+{
+    std::vector<char> buffer(sizeof(int), '\0');
+    auto const environment = mac_environment_from_procargs(buffer);
+
+    require(environment.empty(), "truncated mac procargs environment should be empty");
+}
+
+void reads_current_process_environment()
+{
+    auto const environment = MacProcessDetailsProvider().read_environment(static_cast<Pid>(getpid()));
+    require(!environment.empty(), "current mac process should expose environment variables");
+}
+
 } // namespace
 
 void mac_process_details_tests(std::vector<Case>& cases)
@@ -98,6 +154,10 @@ void mac_process_details_tests(std::vector<Case>& cases)
     cases.push_back({"mac process details maps memory permissions", maps_memory_region_permissions});
     cases.push_back({"mac process details maps memory region properties", maps_memory_region_properties});
     cases.push_back({"mac process details reads current process maps", reads_current_process_maps});
+    cases.push_back({"mac process details parses procargs environment", parses_procargs_environment});
+    cases.push_back({"mac process details rejects truncated procargs environment",
+                     rejects_truncated_procargs_environment});
+    cases.push_back({"mac process details reads current process environment", reads_current_process_environment});
 }
 
 } // namespace lt::test

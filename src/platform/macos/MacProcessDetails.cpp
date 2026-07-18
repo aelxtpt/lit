@@ -4,9 +4,11 @@
 #include <cstring>
 #include <libproc.h>
 #include <limits>
+#include <map>
 #include <mach/vm_prot.h>
 #include <optional>
 #include <sys/proc_info.h>
+#include <sys/sysctl.h>
 #include <vector>
 
 namespace lt
@@ -127,6 +129,70 @@ uint64_t memory_region_end(MacMemoryRegionProperties const& properties)
     return properties.address + properties.size;
 }
 
+std::optional<std::size_t> nul_position(std::vector<char> const& buffer, std::size_t start)
+{
+    if (start >= buffer.size())
+    {
+        return std::nullopt;
+    }
+
+    auto const* first = buffer.data() + start;
+    auto const* end = static_cast<char const*>(std::memchr(first, '\0', buffer.size() - start));
+    if (end == nullptr)
+    {
+        return std::nullopt;
+    }
+
+    return static_cast<std::size_t>(end - buffer.data());
+}
+
+void skip_nuls(std::vector<char> const& buffer, std::size_t& position)
+{
+    while (position < buffer.size() && buffer[position] == '\0')
+    {
+        ++position;
+    }
+}
+
+std::optional<int> procargs_argc(std::vector<char> const& buffer)
+{
+    if (buffer.size() < sizeof(int))
+    {
+        return std::nullopt;
+    }
+
+    int argc = 0;
+    std::memcpy(&argc, buffer.data(), sizeof(argc));
+    if (argc < 0)
+    {
+        return std::nullopt;
+    }
+
+    return argc;
+}
+
+std::vector<char> read_procargs(Pid pid)
+{
+    int argmax = 0;
+    std::size_t argmax_size = sizeof(argmax);
+    int argmax_mib[2] = {CTL_KERN, KERN_ARGMAX};
+    if (sysctl(argmax_mib, 2, &argmax, &argmax_size, nullptr, 0) != 0 || argmax <= 0)
+    {
+        return {};
+    }
+
+    std::vector<char> buffer(static_cast<std::size_t>(argmax));
+    std::size_t size = buffer.size();
+    int mib[3] = {CTL_KERN, KERN_PROCARGS2, static_cast<int>(pid)};
+    if (sysctl(mib, 3, buffer.data(), &size, nullptr, 0) != 0 || size == 0)
+    {
+        return {};
+    }
+
+    buffer.resize(size);
+    return buffer;
+}
+
 } // namespace
 
 std::string mac_thread_state_name(int state)
@@ -181,6 +247,59 @@ MemoryMapInfo mac_memory_map_from_properties(MacMemoryRegionProperties const& pr
     return map;
 }
 
+std::map<std::string, std::string> mac_environment_from_procargs(std::vector<char> const& buffer)
+{
+    std::map<std::string, std::string> environment;
+    auto const argc = procargs_argc(buffer);
+    if (!argc)
+    {
+        return environment;
+    }
+
+    std::size_t position = sizeof(int);
+    auto executable_end = nul_position(buffer, position);
+    if (!executable_end)
+    {
+        return environment;
+    }
+
+    position = *executable_end + 1;
+    skip_nuls(buffer, position);
+
+    for (int index = 0; index < *argc; ++index)
+    {
+        auto arg_end = nul_position(buffer, position);
+        if (!arg_end)
+        {
+            return {};
+        }
+
+        position = *arg_end + 1;
+    }
+
+    skip_nuls(buffer, position);
+
+    while (position < buffer.size())
+    {
+        auto item_end = nul_position(buffer, position);
+        if (!item_end || *item_end == position)
+        {
+            break;
+        }
+
+        std::string item(buffer.data() + position, *item_end - position);
+        auto const equals = item.find('=');
+        if (equals != std::string::npos)
+        {
+            environment.emplace(item.substr(0, equals), item.substr(equals + 1));
+        }
+
+        position = *item_end + 1;
+    }
+
+    return environment;
+}
+
 std::vector<ThreadInfo> MacProcessDetailsProvider::read_threads(Pid pid) const
 {
     std::vector<ThreadInfo> threads;
@@ -225,6 +344,11 @@ std::vector<MemoryMapInfo> MacProcessDetailsProvider::read_maps(Pid pid) const
     }
 
     return maps;
+}
+
+std::map<std::string, std::string> MacProcessDetailsProvider::read_environment(Pid pid) const
+{
+    return mac_environment_from_procargs(read_procargs(pid));
 }
 
 } // namespace lt

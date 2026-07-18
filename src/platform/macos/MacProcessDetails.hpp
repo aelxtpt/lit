@@ -3,6 +3,7 @@
 #include "model/Types.hpp"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -32,12 +33,14 @@ struct MacMemoryRegionProperties
 [[nodiscard]] ThreadInfo mac_thread_info_from_properties(MacThreadProperties const& properties);
 [[nodiscard]] std::string mac_memory_permissions(uint32_t protection);
 [[nodiscard]] MemoryMapInfo mac_memory_map_from_properties(MacMemoryRegionProperties const& properties);
+[[nodiscard]] std::map<std::string, std::string> mac_environment_from_procargs(std::vector<char> const& buffer);
 
 class MacProcessDetailsProvider
 {
 public:
     [[nodiscard]] std::vector<ThreadInfo> read_threads(Pid pid) const;
     [[nodiscard]] std::vector<MemoryMapInfo> read_maps(Pid pid) const;
+    [[nodiscard]] std::map<std::string, std::string> read_environment(Pid pid) const;
 };
 
 } // namespace lt

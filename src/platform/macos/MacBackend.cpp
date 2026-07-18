@@ -950,6 +950,7 @@ ProcessDetails LocalMacBackend::read_process_details(Pid pid) const
             details.threads = process_details.read_threads(pid);
             details.maps = process_details.read_maps(pid);
             details.sockets = read_process_sockets(process);
+            details.environment = process_details.read_environment(pid);
             details.credentials.real_uid = process.uid;
             details.credentials.effective_uid = process.uid;
             details.credentials.saved_uid = process.uid;
