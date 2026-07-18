@@ -26,7 +26,6 @@ set(OIT_COMMON_SOURCES
   src/app/App.cpp
   src/app/Command.cpp
   src/app/Config.cpp
-  src/app/RemoteRunner.cpp
   src/core/Severity.cpp
   src/model/Columns.cpp
   src/model/SnapshotWire.cpp
@@ -390,8 +389,6 @@ if(OIT_CLANG_FORMAT)
     src/app/Command.hpp
     src/app/Config.cpp
     src/app/Config.hpp
-    src/app/RemoteRunner.cpp
-    src/app/RemoteRunner.hpp
     src/bpf/disk_io.bpf.c
     src/bpf/net_io.bpf.c
     src/bpf/proc_events.bpf.c
