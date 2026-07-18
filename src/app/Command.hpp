@@ -15,6 +15,7 @@ struct CommandLineOptions
     bool once = true;
     bool watch = false;
     bool json = false;
+    bool snapshot_wire = false;
     bool include_services = true;
     bool include_startup = true;
     bool include_connections = true;

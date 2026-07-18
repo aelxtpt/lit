@@ -1,6 +1,7 @@
 #include "app/App.hpp"
 
 #include "app/RemoteRunner.hpp"
+#include "model/SnapshotWire.hpp"
 #include "target/TargetFactory.hpp"
 
 #include <chrono>
@@ -72,7 +73,11 @@ int App::run()
     }
 
     auto const first = target_->sample(sample_options);
-    if (options_.json)
+    if (options_.snapshot_wire)
+    {
+        write_snapshot_wire(first, std::cout);
+    }
+    else if (options_.json)
     {
         ui_.render_json(first, std::cout, options_);
     }

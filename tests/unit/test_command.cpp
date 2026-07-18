@@ -71,6 +71,15 @@ void builds_remote_argv()
     require(argv == expected, "remote argv mismatch");
 }
 
+void builds_remote_wire_argv()
+{
+    auto options = parse({"oitctl", "--ssh", "host", "--snapshot-wire-v1", "--processes", "0"});
+    auto argv = build_remote_oitctl_argv(options);
+    std::vector<std::string> const expected = {
+            "ssh", "host", "oitctl", "--once", "--snapshot-wire-v1", "--processes", "0"};
+    require(argv == expected, "remote wire argv mismatch");
+}
+
 } // namespace
 
 void command_tests(std::vector<Case>& cases)
@@ -79,6 +88,7 @@ void command_tests(std::vector<Case>& cases)
     cases.push_back({"command parses target URI", parses_target_uri});
     cases.push_back({"command rejects missing ssh target", rejects_missing_ssh_target});
     cases.push_back({"command builds remote argv", builds_remote_argv});
+    cases.push_back({"command builds remote wire argv", builds_remote_wire_argv});
 }
 
 } // namespace lt::test

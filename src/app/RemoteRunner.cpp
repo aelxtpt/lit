@@ -77,6 +77,10 @@ std::vector<std::string> build_remote_oitctl_argv(CommandLineOptions const& opti
     {
         args.push_back("--json");
     }
+    if (options.snapshot_wire)
+    {
+        args.push_back("--snapshot-wire-v1");
+    }
     args.push_back("--processes");
     args.push_back(std::to_string(options.process_limit));
     if (options.watch)

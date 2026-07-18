@@ -29,6 +29,7 @@ set(OIT_COMMON_SOURCES
   src/app/RemoteRunner.cpp
   src/core/Severity.cpp
   src/model/Columns.cpp
+  src/model/SnapshotWire.cpp
   src/target/TargetBackend.cpp
   src/target/TargetFactory.cpp
   src/ui/Theme.cpp
@@ -287,7 +288,8 @@ if(OIT_BUILD_TESTS)
     tests/unit/test_config.cpp
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
-    tests/unit/test_severity.cpp)
+    tests/unit/test_severity.cpp
+    tests/unit/test_snapshot_wire.cpp)
 
   if(OIT_PLATFORM_LINUX)
     list(APPEND OIT_TEST_SOURCES
@@ -415,6 +417,8 @@ if(OIT_CLANG_FORMAT)
     src/model/Columns.cpp
     src/model/Columns.hpp
     src/model/Snapshot.hpp
+    src/model/SnapshotWire.cpp
+    src/model/SnapshotWire.hpp
     src/model/Types.hpp
     src/platform/linux/Actions.cpp
     src/platform/linux/Actions.hpp
@@ -472,6 +476,7 @@ if(OIT_CLANG_FORMAT)
     tests/unit/test_main.cpp
     tests/unit/test_procfs.cpp
     tests/unit/test_severity.cpp
+    tests/unit/test_snapshot_wire.cpp
     tests/unit/test_startup.cpp
     tests/unit/test_systemd.cpp)
 

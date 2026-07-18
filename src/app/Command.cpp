@@ -69,6 +69,10 @@ CommandLineOptions parse_command_line(int argc, char** argv)
         {
             options.json = true;
         }
+        else if (arg == "--snapshot-wire-v1")
+        {
+            options.snapshot_wire = true;
+        }
         else if (arg == "--no-services")
         {
             options.include_services = false;
@@ -177,6 +181,7 @@ std::string command_line_help()
         << "  --once                Capture one snapshot and exit (default)\n"
         << "  --watch               Refresh in-place until interrupted\n"
         << "  --json                Render the snapshot as JSON\n"
+        << "  --snapshot-wire-v1    Render the internal OIT snapshot wire format\n"
         << "  --ssh HOST            Attach to a remote Linux host over SSH\n"
         << "  --target TARGET       Target selector: local or ssh://HOST\n"
         << "  --remote-oitctl PATH  Remote oitctl command, default: oitctl\n"
