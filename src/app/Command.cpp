@@ -4,6 +4,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace lt
 {
@@ -39,6 +40,98 @@ void set_ssh_target(CommandLineOptions& options, std::string_view value, std::st
     options.ssh_target = std::string(value);
 }
 
+void parse_remote_action(CommandLineOptions& options, int argc, char** argv, int& i)
+{
+    if (options.action)
+    {
+        options.errors.emplace_back("--remote-action-v1 can only be provided once");
+        return;
+    }
+    if (i + 2 >= argc)
+    {
+        options.errors.emplace_back("--remote-action-v1 requires an action kind and action name");
+        return;
+    }
+
+    std::string_view const kind(argv[++i]);
+    std::string_view const action(argv[++i]);
+    TargetActionCommand command;
+    if (kind == "process")
+    {
+        auto const parsed = parse_target_process_action(action);
+        if (!parsed)
+        {
+            options.errors.emplace_back("unknown process action: " + std::string(action));
+            return;
+        }
+        command.kind = TargetActionKind::process;
+        command.process.action = *parsed;
+    }
+    else if (kind == "service")
+    {
+        auto const parsed = parse_target_service_action(action);
+        if (!parsed)
+        {
+            options.errors.emplace_back("unknown service action: " + std::string(action));
+            return;
+        }
+        command.kind = TargetActionKind::service;
+        command.service.action = *parsed;
+    }
+    else if (kind == "disk")
+    {
+        auto const parsed = parse_target_disk_action(action);
+        if (!parsed)
+        {
+            options.errors.emplace_back("unknown disk action: " + std::string(action));
+            return;
+        }
+        command.kind = TargetActionKind::disk;
+        command.disk = *parsed;
+    }
+    else
+    {
+        options.errors.emplace_back("unknown remote action kind: " + std::string(kind));
+        return;
+    }
+
+    options.action = std::move(command);
+}
+
+void validate_remote_action(CommandLineOptions& options)
+{
+    if (!options.action)
+    {
+        return;
+    }
+
+    auto const& action = *options.action;
+    switch (action.kind)
+    {
+        case TargetActionKind::process:
+            if (action.process.pid <= 0)
+            {
+                options.errors.emplace_back("--remote-action-v1 process requires --pid");
+            }
+            if (action.process.action == TargetProcessAction::set_affinity && action.process.cpus.empty())
+            {
+                options.errors.emplace_back("--remote-action-v1 process set-affinity requires --cpus");
+            }
+            break;
+        case TargetActionKind::service:
+            if (action.service.unit.empty())
+            {
+                options.errors.emplace_back("--remote-action-v1 service requires --unit");
+            }
+            break;
+        case TargetActionKind::disk:
+            break;
+        case TargetActionKind::none:
+            options.errors.emplace_back("--remote-action-v1 requires an action");
+            break;
+    }
+}
+
 } // namespace
 
 CommandLineOptions parse_command_line(int argc, char** argv)
@@ -72,6 +165,10 @@ CommandLineOptions parse_command_line(int argc, char** argv)
         else if (arg == "--snapshot-wire-v1")
         {
             options.snapshot_wire = true;
+        }
+        else if (arg == remote_action_flag)
+        {
+            parse_remote_action(options, argc, argv, i);
         }
         else if (arg == "--no-services")
         {
@@ -130,6 +227,106 @@ CommandLineOptions parse_command_line(int argc, char** argv)
             }
             options.remote_oitctl = std::string(value);
         }
+        else if (arg == "--pid")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--pid requires a numeric value");
+                continue;
+            }
+            auto const parsed = parse_int(argv[++i]);
+            if (!parsed || *parsed <= 0)
+            {
+                options.errors.emplace_back("--pid must be a positive integer");
+                continue;
+            }
+            if (!options.action || options.action->kind != TargetActionKind::process)
+            {
+                options.errors.emplace_back("--pid requires --remote-action-v1 process");
+                continue;
+            }
+            options.action->process.pid = static_cast<Pid>(*parsed);
+        }
+        else if (arg == "--nice")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--nice requires a numeric value");
+                continue;
+            }
+            auto const parsed = parse_int(argv[++i]);
+            if (!parsed)
+            {
+                options.errors.emplace_back("--nice must be an integer");
+                continue;
+            }
+            if (!options.action || options.action->kind != TargetActionKind::process)
+            {
+                options.errors.emplace_back("--nice requires --remote-action-v1 process");
+                continue;
+            }
+            options.action->process.nice = *parsed;
+        }
+        else if (arg == "--cpus")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--cpus requires a comma-separated CPU list");
+                continue;
+            }
+            auto const parsed = parse_cpu_list(argv[++i]);
+            if (!parsed)
+            {
+                options.errors.emplace_back("--cpus must be a comma-separated list of non-negative integers");
+                continue;
+            }
+            if (!options.action || options.action->kind != TargetActionKind::process)
+            {
+                options.errors.emplace_back("--cpus requires --remote-action-v1 process");
+                continue;
+            }
+            options.action->process.cpus = *parsed;
+        }
+        else if (arg == "--unit")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--unit requires a service unit");
+                continue;
+            }
+            std::string_view const value(argv[++i]);
+            if (value.empty() || value.front() == '-')
+            {
+                options.errors.emplace_back("--unit requires a service unit");
+                continue;
+            }
+            if (!options.action || options.action->kind != TargetActionKind::service)
+            {
+                options.errors.emplace_back("--unit requires --remote-action-v1 service");
+                continue;
+            }
+            options.action->service.unit = std::string(value);
+        }
+        else if (arg == "--scope")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--scope requires system or user");
+                continue;
+            }
+            std::string_view const value(argv[++i]);
+            if (value.empty() || value.front() == '-')
+            {
+                options.errors.emplace_back("--scope requires system or user");
+                continue;
+            }
+            if (!options.action || options.action->kind != TargetActionKind::service)
+            {
+                options.errors.emplace_back("--scope requires --remote-action-v1 service");
+                continue;
+            }
+            options.action->service.scope = std::string(value);
+        }
         else if (arg == "--processes" || arg == "-n")
         {
             if (i + 1 >= argc)
@@ -165,6 +362,7 @@ CommandLineOptions parse_command_line(int argc, char** argv)
             options.errors.emplace_back("unknown argument: " + std::string(arg));
         }
     }
+    validate_remote_action(options);
     return options;
 }
 

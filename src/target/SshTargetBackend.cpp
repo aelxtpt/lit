@@ -1,7 +1,9 @@
 #include "target/SshTargetBackend.hpp"
 
 #include "model/SnapshotWire.hpp"
+#include "target/TargetActionProtocol.hpp"
 
+#include <cctype>
 #include <cerrno>
 #include <cstring>
 #include <stdexcept>
@@ -115,27 +117,83 @@ SshCommandRunner default_runner()
     return [](std::vector<std::string> const& argv) { return run_ssh_capture(argv); };
 }
 
+bool is_remote_shell_safe(char c)
+{
+    auto const value = static_cast<unsigned char>(c);
+    return std::isalnum(value) != 0 || c == '/' || c == '.' || c == '_' || c == '-' || c == ':' || c == '@' ||
+           c == '%' || c == '+' || c == ',' || c == '=' || c == '~';
+}
+
+std::string quote_remote_arg(std::string const& value)
+{
+    if (!value.empty())
+    {
+        bool safe = true;
+        for (char const c : value)
+        {
+            safe = safe && is_remote_shell_safe(c);
+        }
+        if (safe)
+        {
+            return value;
+        }
+    }
+
+    std::string quoted = "'";
+    for (char const c : value)
+    {
+        if (c == '\'')
+        {
+            quoted += "'\\''";
+        }
+        else
+        {
+            quoted += c;
+        }
+    }
+    quoted += "'";
+    return quoted;
+}
+
+std::vector<std::string> quote_remote_argv(std::vector<std::string> const& remote_argv)
+{
+    std::vector<std::string> quoted;
+    quoted.reserve(remote_argv.size());
+    for (auto const& arg : remote_argv)
+    {
+        quoted.push_back(quote_remote_arg(arg));
+    }
+    return quoted;
+}
+
+std::vector<std::string> ssh_argv(std::string const& ssh_target, std::vector<std::string> const& remote_argv)
+{
+    std::vector<std::string> argv = {"ssh", ssh_target};
+    auto quoted = quote_remote_argv(remote_argv);
+    argv.insert(argv.end(), quoted.begin(), quoted.end());
+    return argv;
+}
+
 } // namespace
 
 std::vector<std::string> build_ssh_snapshot_argv(std::string const& ssh_target,
                                                  std::string const& remote_oitctl,
                                                  SampleOptions const& options)
 {
-    std::vector<std::string> args = {
-            "ssh", ssh_target, remote_oitctl, "--once", "--snapshot-wire-v1", "--processes", "0"};
+    std::vector<std::string> remote_args = {remote_oitctl, "--once", "--snapshot-wire-v1", "--processes", "0"};
     if (!options.collect_services)
     {
-        args.push_back("--no-services");
+        remote_args.push_back("--no-services");
     }
     if (!options.collect_startup)
     {
-        args.push_back("--no-startup");
+        remote_args.push_back("--no-startup");
     }
     if (!options.collect_connections)
     {
-        args.push_back("--no-connections");
+        remote_args.push_back("--no-connections");
     }
-    return args;
+    return ssh_argv(ssh_target, remote_args);
 }
 
 SshTargetBackend::SshTargetBackend(std::string ssh_target, std::string remote_oitctl, SshCommandRunner runner)
@@ -159,9 +217,17 @@ TargetCapabilities SshTargetBackend::capabilities() const
     TargetCapabilities capabilities;
     capabilities.processes = true;
     capabilities.process_details = true;
+    capabilities.process_signals = true;
+    capabilities.process_tree_signals = true;
+    capabilities.process_group_signals = true;
+    capabilities.process_priority = true;
+    capabilities.process_cpu_affinity = true;
+    capabilities.process_cgroup_freeze = true;
     capabilities.performance = true;
     capabilities.disks = true;
+    capabilities.disk_actions = true;
     capabilities.services = true;
+    capabilities.service_actions = true;
     capabilities.startup_entries = true;
     capabilities.connections = true;
     capabilities.bpf_events = true;
@@ -225,6 +291,11 @@ ProcessDetails SshTargetBackend::read_process_details(Pid pid) const
     return details;
 }
 
+ActionResult SshTargetBackend::run_process_action(TargetProcessActionRequest const& request) const
+{
+    return run_remote_action(ssh_argv(ssh_target_, build_remote_process_action_argv(remote_oitctl_, request)));
+}
+
 ServiceDetails
 SshTargetBackend::read_service_details(UnitName const& name, std::string scope, std::size_t) const
 {
@@ -260,6 +331,16 @@ SshTargetBackend::read_service_details(UnitName const& name, std::string scope, 
     return details;
 }
 
+ActionResult SshTargetBackend::run_service_action(TargetServiceActionRequest const& request) const
+{
+    return run_remote_action(ssh_argv(ssh_target_, build_remote_service_action_argv(remote_oitctl_, request)));
+}
+
+ActionResult SshTargetBackend::run_disk_action(TargetDiskAction action) const
+{
+    return run_remote_action(ssh_argv(ssh_target_, build_remote_disk_action_argv(remote_oitctl_, action)));
+}
+
 SystemSnapshot SshTargetBackend::sample_remote(SampleOptions const& options) const
 {
     auto const argv = build_ssh_snapshot_argv(ssh_target_, remote_oitctl_, options);
@@ -278,6 +359,25 @@ SystemSnapshot SshTargetBackend::sample_remote(SampleOptions const& options) con
     }
 
     return *snapshot;
+}
+
+ActionResult SshTargetBackend::run_remote_action(std::vector<std::string> const& remote_argv) const
+{
+    auto const result = runner_(remote_argv);
+    auto message = first_output_line(result.output);
+    if (message.empty())
+    {
+        message = result.exit_code == 0 ? "remote action completed" : "remote action failed";
+    }
+
+    if (result.exit_code == 0)
+    {
+        return {true, "remote ssh://" + ssh_target_ + ": " + message};
+    }
+
+    return {false,
+            "remote action failed for ssh://" + ssh_target_ + " (exit " + std::to_string(result.exit_code) +
+                    "): " + message};
 }
 
 } // namespace lt

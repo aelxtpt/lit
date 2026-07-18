@@ -87,8 +87,10 @@ Attach to a Linux host that already has `oitctl` available over SSH:
 Use `--remote-oitctl /path/to/oitctl` when the command is not in the remote
 login path. The local OIT process samples the remote host through OIT's internal
 snapshot protocol and renders it locally, including basic remote process
-and service details derived from the latest snapshot. This works from macOS
-hosts as long as the remote Linux host has a compatible `oitctl`.
+and service details derived from the latest snapshot. GUI process, service, and
+disk actions are transported to the remote `oitctl` and run against the Linux
+backend there. This works from macOS hosts as long as the remote Linux host has a
+compatible `oitctl`.
 
 On GUI builds:
 
@@ -124,10 +126,11 @@ Some features need administrator access:
 
 OIT degrades gracefully when it cannot access privileged data.
 
-Remote SSH targets currently provide read-only structured telemetry, including
-processes, performance, disks, connections, sensors, GPUs, eBPF snapshot data,
-and basic process/service details. Remote administrative actions still require
-local access to the target host.
+Remote SSH targets provide structured telemetry, including processes,
+performance, disks, connections, sensors, GPUs, eBPF snapshot data, and basic
+process/service details. Process, service, and disk actions run on the remote
+Linux host through its `oitctl`, so they require the same remote privileges and a
+compatible OIT version on that host.
 
 ## Packaging
 

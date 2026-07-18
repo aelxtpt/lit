@@ -1,6 +1,7 @@
 #include "app/App.hpp"
 
 #include "model/SnapshotWire.hpp"
+#include "target/TargetActionProtocol.hpp"
 #include "target/TargetFactory.hpp"
 
 #include <chrono>
@@ -49,6 +50,21 @@ int App::run()
     {
         std::cout << "oitctl 0.1.0\n";
         return 0;
+    }
+
+    if (options_.action)
+    {
+        try
+        {
+            auto const result = run_target_action(*target_, *options_.action);
+            std::cout << result.message << "\n";
+            return result.ok ? 0 : 1;
+        }
+        catch (std::exception const& error)
+        {
+            std::cerr << "error: " << error.what() << "\n";
+            return 1;
+        }
     }
 
     SampleOptions sample_options;

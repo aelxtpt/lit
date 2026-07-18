@@ -50,6 +50,50 @@ void rejects_missing_ssh_target()
     require(!options.errors.empty(), "missing ssh target should produce an error");
 }
 
+void parses_remote_process_action()
+{
+    auto options = parse({"oitctl",
+                          "--remote-action-v1",
+                          "process",
+                          "set-affinity",
+                          "--pid",
+                          "123",
+                          "--cpus",
+                          "0,2,4"});
+
+    require(options.errors.empty(), "remote process action should parse without errors");
+    require(options.action.has_value(), "remote process action should be set");
+    require(options.action->kind == TargetActionKind::process, "remote process action kind mismatch");
+    require(options.action->process.action == TargetProcessAction::set_affinity, "remote process action mismatch");
+    require(options.action->process.pid == 123, "remote process pid mismatch");
+    require(options.action->process.cpus == std::vector<int>({0, 2, 4}), "remote process cpus mismatch");
+}
+
+void parses_remote_service_action()
+{
+    auto options = parse({"oitctl",
+                          "--remote-action-v1",
+                          "service",
+                          "restart",
+                          "--unit",
+                          "ssh.service",
+                          "--scope",
+                          "user"});
+
+    require(options.errors.empty(), "remote service action should parse without errors");
+    require(options.action.has_value(), "remote service action should be set");
+    require(options.action->kind == TargetActionKind::service, "remote service action kind mismatch");
+    require(options.action->service.action == TargetServiceAction::restart, "remote service action mismatch");
+    require(options.action->service.unit == "ssh.service", "remote service unit mismatch");
+    require(options.action->service.scope == "user", "remote service scope mismatch");
+}
+
+void rejects_remote_process_action_without_pid()
+{
+    auto options = parse({"oitctl", "--remote-action-v1", "process", "terminate"});
+    require(!options.errors.empty(), "remote process action without pid should produce an error");
+}
+
 } // namespace
 
 void command_tests(std::vector<Case>& cases)
@@ -57,6 +101,9 @@ void command_tests(std::vector<Case>& cases)
     cases.push_back({"command parses ssh target", parses_ssh_target});
     cases.push_back({"command parses target URI", parses_target_uri});
     cases.push_back({"command rejects missing ssh target", rejects_missing_ssh_target});
+    cases.push_back({"command parses remote process action", parses_remote_process_action});
+    cases.push_back({"command parses remote service action", parses_remote_service_action});
+    cases.push_back({"command rejects remote process action without pid", rejects_remote_process_action_without_pid});
 }
 
 } // namespace lt::test

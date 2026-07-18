@@ -1,5 +1,7 @@
 #pragma once
 
+#include "target/TargetActionProtocol.hpp"
+
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -20,6 +22,7 @@ struct CommandLineOptions
     bool include_startup = true;
     bool include_connections = true;
     std::optional<std::string> ssh_target;
+    std::optional<TargetActionCommand> action;
     std::string remote_oitctl = "oitctl";
     std::size_t process_limit = 30;
     int refresh_ms = 1000;

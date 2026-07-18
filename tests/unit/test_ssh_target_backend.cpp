@@ -92,6 +92,13 @@ void builds_snapshot_argv()
     require(argv == expected, "ssh snapshot argv mismatch");
 }
 
+void quotes_remote_snapshot_argv()
+{
+    auto const argv = build_ssh_snapshot_argv("user@host", "/opt/OIT Tools/oitctl", SampleOptions{});
+    require(argv.size() >= 3, "quoted ssh snapshot argv size mismatch");
+    require(argv[2] == "'/opt/OIT Tools/oitctl'", "ssh snapshot remote command should be shell quoted");
+}
+
 void samples_remote_snapshot()
 {
     std::vector<std::string> captured;
@@ -112,7 +119,7 @@ void samples_remote_snapshot()
     require(snapshot.services.size() == 1 && snapshot.services[0].name == "ssh.service", "remote service mismatch");
 }
 
-void advertises_read_only_linux_capabilities()
+void advertises_remote_linux_capabilities()
 {
     SshTargetBackend backend("user@host", "oitctl", [](std::vector<std::string> const&) {
         return SshCommandResult{0, snapshot_wire_text(remote_snapshot())};
@@ -120,10 +127,13 @@ void advertises_read_only_linux_capabilities()
 
     auto const capabilities = backend.capabilities();
     require(capabilities.process_details, "ssh target should advertise process details");
+    require(capabilities.process_signals, "ssh target should advertise process signals");
+    require(capabilities.process_cpu_affinity, "ssh target should advertise process affinity");
+    require(capabilities.disk_actions, "ssh target should advertise disk actions");
+    require(capabilities.service_actions, "ssh target should advertise service actions");
     require(capabilities.bpf_events, "ssh target should advertise bpf event snapshots");
     require(capabilities.sensors, "ssh target should advertise sensor snapshots");
     require(capabilities.gpus, "ssh target should advertise gpu snapshots");
-    require(!capabilities.service_actions, "ssh target should not advertise service actions yet");
 }
 
 void reads_process_details_from_snapshot()
@@ -171,6 +181,91 @@ void reads_service_details_from_snapshot()
     require(!details.status_lines.empty(), "remote service details should include status context");
 }
 
+void runs_remote_process_action()
+{
+    std::vector<std::string> captured;
+    SshTargetBackend backend("user@host", "/opt/oit/oitctl", [&](std::vector<std::string> const& argv) {
+        captured = argv;
+        return SshCommandResult{0, "SIGTERM sent to PID 100\n"};
+    });
+
+    TargetProcessActionRequest request;
+    request.action = TargetProcessAction::terminate;
+    request.pid = 100;
+    auto const result = backend.run_process_action(request);
+
+    std::vector<std::string> const expected = {"ssh",
+                                               "user@host",
+                                               "/opt/oit/oitctl",
+                                               "--remote-action-v1",
+                                               "process",
+                                               "terminate",
+                                               "--pid",
+                                               "100"};
+    require(captured == expected, "remote process action argv mismatch");
+    require(result.ok, "remote process action should succeed");
+    require(result.message.find("SIGTERM sent") != std::string::npos, "remote process action message mismatch");
+}
+
+void runs_remote_service_action()
+{
+    std::vector<std::string> captured;
+    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
+        captured = argv;
+        return SshCommandResult{0, "service restarted\n"};
+    });
+
+    auto const result = backend.run_service_action(
+            TargetServiceActionRequest{TargetServiceAction::restart, "ssh.service", "user"});
+
+    std::vector<std::string> const expected = {"ssh",
+                                               "user@host",
+                                               "oitctl",
+                                               "--remote-action-v1",
+                                               "service",
+                                               "restart",
+                                               "--unit",
+                                               "ssh.service",
+                                               "--scope",
+                                               "user"};
+    require(captured == expected, "remote service action argv mismatch");
+    require(result.ok, "remote service action should succeed");
+    require(result.message.find("service restarted") != std::string::npos, "remote service action message mismatch");
+}
+
+void quotes_remote_service_action_arguments()
+{
+    std::vector<std::string> captured;
+    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
+        captured = argv;
+        return SshCommandResult{1, "refusing unsafe unit name\n"};
+    });
+
+    auto const result = backend.run_service_action(
+            TargetServiceActionRequest{TargetServiceAction::restart, "bad;unit.service", "system"});
+
+    require(captured.size() >= 8, "quoted remote service action argv size mismatch");
+    require(captured[7] == "'bad;unit.service'", "remote service unit should be shell quoted");
+    require(!result.ok, "quoted remote service action should propagate remote failure");
+}
+
+void reports_remote_action_failures()
+{
+    std::vector<std::string> captured;
+    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
+        captured = argv;
+        return SshCommandResult{1, "drop caches failed\n"};
+    });
+
+    auto const result = backend.run_disk_action(TargetDiskAction::drop_caches);
+
+    std::vector<std::string> const expected = {
+            "ssh", "user@host", "oitctl", "--remote-action-v1", "disk", "drop-caches"};
+    require(captured == expected, "remote disk action argv mismatch");
+    require(!result.ok, "remote disk action should fail");
+    require(result.message.find("drop caches failed") != std::string::npos, "remote disk failure message mismatch");
+}
+
 void reports_remote_failures()
 {
     SshTargetBackend backend("user@host", "oitctl", [](std::vector<std::string> const&) {
@@ -196,10 +291,15 @@ void reports_remote_failures()
 void ssh_target_backend_tests(std::vector<Case>& cases)
 {
     cases.push_back({"ssh target builds snapshot argv", builds_snapshot_argv});
+    cases.push_back({"ssh target quotes remote snapshot argv", quotes_remote_snapshot_argv});
     cases.push_back({"ssh target samples remote snapshot", samples_remote_snapshot});
-    cases.push_back({"ssh target advertises read-only linux capabilities", advertises_read_only_linux_capabilities});
+    cases.push_back({"ssh target advertises remote linux capabilities", advertises_remote_linux_capabilities});
     cases.push_back({"ssh target reads process details from snapshot", reads_process_details_from_snapshot});
     cases.push_back({"ssh target reads service details from snapshot", reads_service_details_from_snapshot});
+    cases.push_back({"ssh target runs remote process action", runs_remote_process_action});
+    cases.push_back({"ssh target runs remote service action", runs_remote_service_action});
+    cases.push_back({"ssh target quotes remote service action arguments", quotes_remote_service_action_arguments});
+    cases.push_back({"ssh target reports remote action failures", reports_remote_action_failures});
     cases.push_back({"ssh target reports remote failures", reports_remote_failures});
 }
 

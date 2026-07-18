@@ -29,6 +29,7 @@ set(OIT_COMMON_SOURCES
   src/core/Severity.cpp
   src/model/Columns.cpp
   src/model/SnapshotWire.cpp
+  src/target/TargetActionProtocol.cpp
   src/target/TargetBackend.cpp
   src/target/TargetFactory.cpp
   src/target/SshTargetBackend.cpp
