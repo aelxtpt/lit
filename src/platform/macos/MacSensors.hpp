@@ -2,6 +2,7 @@
 
 #include "model/Types.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -19,6 +20,7 @@ struct MacPowerSourceSensorProperties
 
 [[nodiscard]] std::optional<SensorSample>
 mac_sensor_sample_from_power_source(MacPowerSourceSensorProperties const& properties);
+[[nodiscard]] SensorSample mac_sensor_sample_from_thermal_warning_level(uint32_t level);
 
 class MacSensorsProvider
 {

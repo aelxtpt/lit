@@ -57,8 +57,8 @@
   network interfaces, uptime when permitted, OS version, and kernel version.
 - GPU inventory and current utilization from IOKit `IOAccelerator`
   performance statistics when exposed by the driver.
-- Power-source temperature sensors through IOPowerSources when the hardware
-  reports them.
+- System thermal warning level through IOPM and power-source temperature sensors
+  through IOPowerSources when the hardware reports them.
 - Disk action support for filesystem sync; Linux-specific fstrim and
   drop-caches actions return explicit unsupported results.
 - launchd user service inventory through `launchctl list`, with safe

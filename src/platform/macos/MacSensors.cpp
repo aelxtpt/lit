@@ -1,6 +1,7 @@
 #include "platform/macos/MacSensors.hpp"
 
 #include <CoreFoundation/CoreFoundation.h>
+#include <IOKit/pwr_mgt/IOPMLib.h>
 #include <IOKit/ps/IOPSKeys.h>
 #include <IOKit/ps/IOPowerSources.h>
 
@@ -129,21 +130,37 @@ std::optional<SensorSample> mac_sensor_sample_from_power_source(MacPowerSourceSe
     return sample;
 }
 
+SensorSample mac_sensor_sample_from_thermal_warning_level(uint32_t level)
+{
+    SensorSample sample;
+    sample.chip = "system-thermal";
+    sample.label = "Thermal warning level";
+    sample.value = static_cast<double>(level);
+    sample.unit = "level";
+    return sample;
+}
+
 std::vector<SensorSample> MacSensorsProvider::read_sensors() const
 {
+    std::vector<SensorSample> sensors;
+    uint32_t thermal_level = 0;
+    if (IOPMGetThermalWarningLevel(&thermal_level) == kIOReturnSuccess)
+    {
+        sensors.push_back(mac_sensor_sample_from_thermal_warning_level(thermal_level));
+    }
+
     CfObject snapshot(IOPSCopyPowerSourcesInfo());
     if (snapshot.get() == nullptr)
     {
-        return {};
+        return sensors;
     }
 
     CfObject list(IOPSCopyPowerSourcesList(snapshot.get()));
     if (list.get() == nullptr || CFGetTypeID(list.get()) != CFArrayGetTypeID())
     {
-        return {};
+        return sensors;
     }
 
-    std::vector<SensorSample> sensors;
     auto const array = static_cast<CFArrayRef>(list.get());
     for (CFIndex index = 0; index < CFArrayGetCount(array); ++index)
     {

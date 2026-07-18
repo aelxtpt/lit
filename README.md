@@ -17,7 +17,8 @@ GUI target is available.
   launchd enable/disable actions, validated plist editing for editable startup
   entries, mounts, IOKit block-storage disk statistics, network interfaces,
   socket inventory, and IOKit GPU inventory/utilization, power-source
-  temperature sensors when exposed, plus filesystem sync for disk actions.
+  temperature sensors when exposed, system thermal warning level, plus
+  filesystem sync for disk actions.
   Linux-only
   concepts such as cgroup freezer, Linux eBPF collectors, and Linux-style CPU
   affinity are reported as unsupported capabilities.

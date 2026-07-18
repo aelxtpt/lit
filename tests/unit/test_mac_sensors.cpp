@@ -47,6 +47,16 @@ void uses_power_source_fallback_labels()
     require(sample->label == "Temperature", "power source fallback label mismatch");
 }
 
+void builds_thermal_warning_level_sensor()
+{
+    auto const sample = mac_sensor_sample_from_thermal_warning_level(5);
+
+    require(sample.chip == "system-thermal", "thermal warning chip mismatch");
+    require(sample.label == "Thermal warning level", "thermal warning label mismatch");
+    require(sample.value == 5.0, "thermal warning value mismatch");
+    require(sample.unit == "level", "thermal warning unit mismatch");
+}
+
 } // namespace
 
 void mac_sensors_tests(std::vector<Case>& cases)
@@ -55,6 +65,7 @@ void mac_sensors_tests(std::vector<Case>& cases)
     cases.push_back({"mac sensors skips missing power source temperature",
                      skips_missing_or_absent_power_source_temperature});
     cases.push_back({"mac sensors uses fallback labels", uses_power_source_fallback_labels});
+    cases.push_back({"mac sensors builds thermal warning level sensor", builds_thermal_warning_level_sensor});
 }
 
 } // namespace lt::test
