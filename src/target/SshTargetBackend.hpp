@@ -30,8 +30,11 @@ public:
     [[nodiscard]] TargetIdentity identity() const override;
     [[nodiscard]] TargetCapabilities capabilities() const override;
     [[nodiscard]] SystemSnapshot sample(SampleOptions const& options) override;
+    [[nodiscard]] ProcessDetails read_process_details(Pid pid) const override;
 
 private:
+    [[nodiscard]] SystemSnapshot sample_remote(SampleOptions const& options) const;
+
     std::string ssh_target_;
     std::string remote_oitctl_;
     SshCommandRunner runner_;

@@ -2,6 +2,7 @@
 #include "model/SnapshotWire.hpp"
 #include "target/SshTargetBackend.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -31,6 +32,41 @@ SystemSnapshot remote_snapshot()
                                             .active_state = "active",
                                             .sub_state = "running"});
     return snapshot;
+}
+
+SystemSnapshot remote_details_snapshot()
+{
+    auto snapshot = remote_snapshot();
+    snapshot.processes[0].info.ppid = 1;
+    snapshot.processes[0].info.command = "/usr/bin/remote-worker";
+    snapshot.processes[0].info.uid = 42;
+    snapshot.processes[0].info.gid = 43;
+
+    ProcessRow parent;
+    parent.info.pid = 1;
+    parent.info.name = "systemd";
+    snapshot.processes.push_back(std::move(parent));
+
+    ProcessRow child;
+    child.info.pid = 101;
+    child.info.ppid = 100;
+    child.info.name = "remote-child";
+    snapshot.processes.push_back(std::move(child));
+
+    SocketInfo socket;
+    socket.protocol = "tcp";
+    socket.local_address = "10.0.0.1";
+    socket.local_port = 8080;
+    socket.pid = 100;
+    socket.process_name = "remote-worker";
+    snapshot.connections.push_back(std::move(socket));
+
+    return snapshot;
+}
+
+bool contains_arg(std::vector<std::string> const& argv, std::string const& arg)
+{
+    return std::find(argv.begin(), argv.end(), arg) != argv.end();
 }
 
 void builds_snapshot_argv()
@@ -73,6 +109,39 @@ void samples_remote_snapshot()
     require(snapshot.services.size() == 1 && snapshot.services[0].name == "ssh.service", "remote service mismatch");
 }
 
+void advertises_process_details()
+{
+    SshTargetBackend backend("user@host", "oitctl", [](std::vector<std::string> const&) {
+        return SshCommandResult{0, snapshot_wire_text(remote_snapshot())};
+    });
+
+    auto const capabilities = backend.capabilities();
+    require(capabilities.process_details, "ssh target should advertise process details");
+}
+
+void reads_process_details_from_snapshot()
+{
+    std::vector<std::string> captured;
+    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
+        captured = argv;
+        return SshCommandResult{0, snapshot_wire_text(remote_details_snapshot())};
+    });
+
+    auto const details = backend.read_process_details(100);
+
+    require(contains_arg(captured, "--no-services"), "details snapshot should skip services");
+    require(contains_arg(captured, "--no-startup"), "details snapshot should skip startup entries");
+    require(!contains_arg(captured, "--no-connections"), "details snapshot should collect connections");
+    require(details.info.name == "remote-worker", "remote details process mismatch");
+    require(details.info.command == "/usr/bin/remote-worker", "remote details command mismatch");
+    require(details.parent && details.parent->name == "systemd", "remote details parent mismatch");
+    require(details.children.size() == 1 && details.children[0].name == "remote-child",
+            "remote details children mismatch");
+    require(details.sockets.size() == 1 && details.sockets[0].local_port == 8080, "remote details sockets mismatch");
+    require(details.credentials.real_uid == 42 && details.credentials.real_gid == 43,
+            "remote details credentials mismatch");
+}
+
 void reports_remote_failures()
 {
     SshTargetBackend backend("user@host", "oitctl", [](std::vector<std::string> const&) {
@@ -99,6 +168,8 @@ void ssh_target_backend_tests(std::vector<Case>& cases)
 {
     cases.push_back({"ssh target builds snapshot argv", builds_snapshot_argv});
     cases.push_back({"ssh target samples remote snapshot", samples_remote_snapshot});
+    cases.push_back({"ssh target advertises process details", advertises_process_details});
+    cases.push_back({"ssh target reads process details from snapshot", reads_process_details_from_snapshot});
     cases.push_back({"ssh target reports remote failures", reports_remote_failures});
 }
 

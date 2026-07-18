@@ -158,6 +158,7 @@ TargetCapabilities SshTargetBackend::capabilities() const
 {
     TargetCapabilities capabilities;
     capabilities.processes = true;
+    capabilities.process_details = true;
     capabilities.performance = true;
     capabilities.disks = true;
     capabilities.services = true;
@@ -167,6 +168,61 @@ TargetCapabilities SshTargetBackend::capabilities() const
 }
 
 SystemSnapshot SshTargetBackend::sample(SampleOptions const& options)
+{
+    return sample_remote(options);
+}
+
+ProcessDetails SshTargetBackend::read_process_details(Pid pid) const
+{
+    SampleOptions options;
+    options.collect_services = false;
+    options.collect_startup = false;
+    options.collect_connections = true;
+    auto const snapshot = sample_remote(options);
+
+    ProcessDetails details;
+    details.info.pid = pid;
+    for (auto const& row : snapshot.processes)
+    {
+        if (row.info.pid == pid)
+        {
+            details.info = row.info;
+            details.credentials.real_uid = row.info.uid;
+            details.credentials.effective_uid = row.info.uid;
+            details.credentials.saved_uid = row.info.uid;
+            details.credentials.fs_uid = row.info.uid;
+            details.credentials.real_gid = row.info.gid;
+            details.credentials.effective_gid = row.info.gid;
+            details.credentials.saved_gid = row.info.gid;
+            details.credentials.fs_gid = row.info.gid;
+            break;
+        }
+    }
+
+    for (auto const& row : snapshot.processes)
+    {
+        if (row.info.pid == details.info.ppid)
+        {
+            details.parent = row.info;
+        }
+        if (row.info.ppid == pid)
+        {
+            details.children.push_back(row.info);
+        }
+    }
+
+    for (auto const& socket : snapshot.connections)
+    {
+        if (socket.pid && *socket.pid == pid)
+        {
+            details.sockets.push_back(socket);
+        }
+    }
+
+    return details;
+}
+
+SystemSnapshot SshTargetBackend::sample_remote(SampleOptions const& options) const
 {
     auto const argv = build_ssh_snapshot_argv(ssh_target_, remote_oitctl_, options);
     auto const result = runner_(argv);
