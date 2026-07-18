@@ -491,6 +491,16 @@ std::string pid_label(Pid pid)
     return "PID " + std::to_string(pid);
 }
 
+uint64_t rate_per_second(uint64_t current, uint64_t previous, std::chrono::duration<double> elapsed)
+{
+    if (current < previous || elapsed.count() <= 0.0)
+    {
+        return 0;
+    }
+
+    return static_cast<uint64_t>(std::llround(static_cast<double>(current - previous) / elapsed.count()));
+}
+
 } // namespace
 
 TargetIdentity LocalMacBackend::identity() const
@@ -746,6 +756,12 @@ std::optional<ProcessInfo> LocalMacBackend::read_process_info(Pid pid) const
     process.nice = bsd->pbi_nice;
     process.thread_count = task->pti_threadnum;
     process.is_kernel_thread = (bsd->pbi_flags & PROC_FLAG_SYSTEM) != 0;
+    if (auto const io = MacProcessDetailsProvider().read_io_counters(pid))
+    {
+        process.read_bytes = io->read_bytes;
+        process.write_bytes = io->write_bytes;
+    }
+
     return process;
 }
 
@@ -1216,9 +1232,15 @@ void LocalMacBackend::assign_process_metrics(std::vector<ProcessRow>& rows,
                         static_cast<double>(row.info.total_cpu_ticks - previous->second.cpu_time) / 1'000'000'000.0;
                 row.metrics.cpu_percent = (cpu_seconds / elapsed.count()) * (100.0 / static_cast<double>(cpu_count));
             }
+
+            row.metrics.read_bytes_per_sec =
+                    rate_per_second(row.info.read_bytes, previous->second.read_bytes, elapsed);
+            row.metrics.write_bytes_per_sec =
+                    rate_per_second(row.info.write_bytes, previous->second.write_bytes, elapsed);
         }
 
-        previous_processes_[row.info.pid] = PreviousProcess{row.info.total_cpu_ticks};
+        previous_processes_[row.info.pid] =
+                PreviousProcess{row.info.total_cpu_ticks, row.info.read_bytes, row.info.write_bytes};
         seen.insert(row.info.pid);
     }
 

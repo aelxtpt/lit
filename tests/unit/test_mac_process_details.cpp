@@ -143,6 +143,21 @@ void reads_current_process_environment()
     require(!environment.empty(), "current mac process should expose environment variables");
 }
 
+void maps_process_io_counters()
+{
+    auto const counters = mac_process_io_counters(128, 256);
+
+    require(counters.read_bytes == 128, "mac process io read bytes mismatch");
+    require(counters.write_bytes == 256, "mac process io write bytes mismatch");
+}
+
+void reads_current_process_io_counters()
+{
+    auto const counters = MacProcessDetailsProvider().read_io_counters(static_cast<Pid>(getpid()));
+
+    require(counters.has_value(), "current mac process should expose rusage io counters");
+}
+
 } // namespace
 
 void mac_process_details_tests(std::vector<Case>& cases)
@@ -158,6 +173,8 @@ void mac_process_details_tests(std::vector<Case>& cases)
     cases.push_back({"mac process details rejects truncated procargs environment",
                      rejects_truncated_procargs_environment});
     cases.push_back({"mac process details reads current process environment", reads_current_process_environment});
+    cases.push_back({"mac process details maps process io counters", maps_process_io_counters});
+    cases.push_back({"mac process details reads current process io counters", reads_current_process_io_counters});
 }
 
 } // namespace lt::test

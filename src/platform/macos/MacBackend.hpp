@@ -26,6 +26,8 @@ private:
     struct PreviousProcess
     {
         uint64_t cpu_time = 0;
+        uint64_t read_bytes = 0;
+        uint64_t write_bytes = 0;
     };
 
     [[nodiscard]] PerformanceSnapshot read_performance() const;

@@ -44,7 +44,8 @@
 ## macOS Backend
 
 - Process list from `libproc`, including PID, PPID, user, state, executable path,
-  memory, FD count, thread count, priority, nice, and system-process detection.
+  memory, I/O counters, FD count, thread count, priority, nice, and
+  system-process detection.
 - Process details with parent/children, per-thread scheduler state, memory
   maps, vnode file descriptors, socket file descriptors, process credentials,
   environment, and cwd when permitted.

@@ -8,6 +8,7 @@
 #include <mach/vm_prot.h>
 #include <optional>
 #include <sys/proc_info.h>
+#include <sys/resource.h>
 #include <sys/sysctl.h>
 #include <vector>
 
@@ -300,6 +301,14 @@ std::map<std::string, std::string> mac_environment_from_procargs(std::vector<cha
     return environment;
 }
 
+MacProcessIoCounters mac_process_io_counters(uint64_t read_bytes, uint64_t write_bytes)
+{
+    MacProcessIoCounters counters;
+    counters.read_bytes = read_bytes;
+    counters.write_bytes = write_bytes;
+    return counters;
+}
+
 std::vector<ThreadInfo> MacProcessDetailsProvider::read_threads(Pid pid) const
 {
     std::vector<ThreadInfo> threads;
@@ -349,6 +358,17 @@ std::vector<MemoryMapInfo> MacProcessDetailsProvider::read_maps(Pid pid) const
 std::map<std::string, std::string> MacProcessDetailsProvider::read_environment(Pid pid) const
 {
     return mac_environment_from_procargs(read_procargs(pid));
+}
+
+std::optional<MacProcessIoCounters> MacProcessDetailsProvider::read_io_counters(Pid pid) const
+{
+    rusage_info_current usage{};
+    if (proc_pid_rusage(pid, RUSAGE_INFO_CURRENT, reinterpret_cast<rusage_info_t*>(&usage)) != 0)
+    {
+        return std::nullopt;
+    }
+
+    return mac_process_io_counters(usage.ri_diskio_bytesread, usage.ri_diskio_byteswritten);
 }
 
 } // namespace lt
