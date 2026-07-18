@@ -164,6 +164,9 @@ TargetCapabilities SshTargetBackend::capabilities() const
     capabilities.services = true;
     capabilities.startup_entries = true;
     capabilities.connections = true;
+    capabilities.bpf_events = true;
+    capabilities.sensors = true;
+    capabilities.gpus = true;
     return capabilities;
 }
 

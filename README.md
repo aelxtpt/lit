@@ -123,8 +123,10 @@ Some features need administrator access:
 
 OIT degrades gracefully when it cannot access privileged data.
 
-Remote SSH targets currently provide structured snapshot monitoring. Remote
-details and administrative actions still require local access to the target host.
+Remote SSH targets currently provide read-only structured telemetry, including
+processes, performance, disks, connections, sensors, GPUs, eBPF snapshot data,
+and basic process/service details. Remote administrative actions still require
+local access to the target host.
 
 ## Packaging
 

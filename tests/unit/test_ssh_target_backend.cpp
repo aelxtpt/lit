@@ -112,7 +112,7 @@ void samples_remote_snapshot()
     require(snapshot.services.size() == 1 && snapshot.services[0].name == "ssh.service", "remote service mismatch");
 }
 
-void advertises_process_details()
+void advertises_read_only_linux_capabilities()
 {
     SshTargetBackend backend("user@host", "oitctl", [](std::vector<std::string> const&) {
         return SshCommandResult{0, snapshot_wire_text(remote_snapshot())};
@@ -120,6 +120,10 @@ void advertises_process_details()
 
     auto const capabilities = backend.capabilities();
     require(capabilities.process_details, "ssh target should advertise process details");
+    require(capabilities.bpf_events, "ssh target should advertise bpf event snapshots");
+    require(capabilities.sensors, "ssh target should advertise sensor snapshots");
+    require(capabilities.gpus, "ssh target should advertise gpu snapshots");
+    require(!capabilities.service_actions, "ssh target should not advertise service actions yet");
 }
 
 void reads_process_details_from_snapshot()
@@ -193,7 +197,7 @@ void ssh_target_backend_tests(std::vector<Case>& cases)
 {
     cases.push_back({"ssh target builds snapshot argv", builds_snapshot_argv});
     cases.push_back({"ssh target samples remote snapshot", samples_remote_snapshot});
-    cases.push_back({"ssh target advertises process details", advertises_process_details});
+    cases.push_back({"ssh target advertises read-only linux capabilities", advertises_read_only_linux_capabilities});
     cases.push_back({"ssh target reads process details from snapshot", reads_process_details_from_snapshot});
     cases.push_back({"ssh target reads service details from snapshot", reads_service_details_from_snapshot});
     cases.push_back({"ssh target reports remote failures", reports_remote_failures});
