@@ -26,6 +26,7 @@ set(OIT_COMMON_SOURCES
   src/app/App.cpp
   src/app/Command.cpp
   src/app/Config.cpp
+  src/core/Process.cpp
   src/core/Severity.cpp
   src/model/Columns.cpp
   src/model/ProcessDetailsWire.cpp
@@ -272,6 +273,7 @@ if(OIT_GUI_PLATFORM_SUPPORTED
     src/gui/GuiApp.cpp
     src/gui/GuiDiskUsage.cpp
     src/gui/GuiHostnameResolver.cpp
+    src/gui/GuiPrivileges.cpp
     src/gui/GuiTarget.cpp
     src/gui/GuiWorkers.cpp
     src/gui/UiKit.cpp)
@@ -325,12 +327,14 @@ if(OIT_BUILD_TESTS)
   set(OIT_TEST_SOURCES
     src/gui/GuiDiskUsage.cpp
     src/gui/GuiHostnameResolver.cpp
+    src/gui/GuiPrivileges.cpp
     src/gui/GuiTarget.cpp
     tests/unit/test_main.cpp
     tests/unit/test_command.cpp
     tests/unit/test_config.cpp
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
+    tests/unit/test_gui_privileges.cpp
     tests/unit/test_gui_target.cpp
     tests/unit/test_process_details_wire.cpp
     tests/unit/test_service_details_wire.cpp
@@ -440,6 +444,8 @@ if(OIT_CLANG_FORMAT)
     src/bpf/net_io.bpf.c
     src/bpf/proc_events.bpf.c
     src/core/RingBuffer.hpp
+    src/core/Process.cpp
+    src/core/Process.hpp
     src/core/Severity.cpp
     src/core/Severity.hpp
     src/core/FileIO.hpp
@@ -452,6 +458,8 @@ if(OIT_CLANG_FORMAT)
     src/gui/GuiDiskUsage.hpp
     src/gui/GuiHostnameResolver.cpp
     src/gui/GuiHostnameResolver.hpp
+    src/gui/GuiPrivileges.cpp
+    src/gui/GuiPrivileges.hpp
     src/gui/GuiTarget.cpp
     src/gui/GuiTarget.hpp
     src/gui/GuiWorkers.cpp
@@ -536,6 +544,7 @@ if(OIT_CLANG_FORMAT)
     tests/unit/test_desktop_entries.cpp
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
+    tests/unit/test_gui_privileges.cpp
     tests/unit/test_gui_target.cpp
     tests/unit/test_mac_disk_actions.cpp
     tests/unit/test_mac_launchd.cpp

@@ -2,10 +2,12 @@
 
 #include "app/Config.hpp"
 #include "core/FileIO.hpp"
+#include "core/Process.hpp"
 #include "core/Text.hpp"
 #include "gui/GuiActionWorkers.hpp"
 #include "gui/GuiDiskUsage.hpp"
 #include "gui/GuiHostnameResolver.hpp"
+#include "gui/GuiPrivileges.hpp"
 #include "gui/GuiTarget.hpp"
 #include "gui/GuiWorkers.hpp"
 #include "gui/UiKit.hpp"
@@ -21,7 +23,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
-#include <cerrno>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -34,18 +35,13 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
-#if defined(OIT_PLATFORM_MACOS)
-    #include <mach-o/dyld.h>
-#endif
 #include <mutex>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <sys/wait.h>
 #include <thread>
-#include <unistd.h>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -95,12 +91,6 @@ bool is_extension_available(ImVector<VkExtensionProperties> const& properties, c
     return false;
 }
 
-bool env_enabled(char const* name)
-{
-    char const* value = std::getenv(name);
-    return value != nullptr && std::string_view(value) == "1";
-}
-
 float ui_scale_from_env(float fallback)
 {
     char const* value = std::getenv("OIT_UI_SCALE");
@@ -117,15 +107,6 @@ float ui_scale_from_env(float fallback)
     }
     return std::clamp(scale, 0.75F, 2.0F);
 }
-
-bool running_as_root()
-{
-    return geteuid() == 0;
-}
-
-#ifndef OIT_INSTALL_GUI_PATH
-    #define OIT_INSTALL_GUI_PATH "/usr/bin/oit-gui"
-#endif
 
 #ifndef OIT_INSTALL_ICON_PATH
     #define OIT_INSTALL_ICON_PATH "/usr/share/icons/hicolor/512x512/apps/io.github.aelxtpt.oit.png"
@@ -146,38 +127,6 @@ bool running_as_root()
 constexpr const char* kAppName = "OIT";
 constexpr char const* kAppFullName = "OIT - OS Internals Toolkit";
 
-std::optional<std::string> current_executable_path()
-{
-#if defined(OIT_PLATFORM_MACOS)
-    uint32_t size = 1024;
-    std::vector<char> buffer(size);
-    if (_NSGetExecutablePath(buffer.data(), &size) != 0)
-    {
-        buffer.assign(size, '\0');
-    }
-    if (buffer.empty() || _NSGetExecutablePath(buffer.data(), &size) != 0)
-    {
-        return std::nullopt;
-    }
-
-    std::error_code error;
-    auto const canonical = std::filesystem::weakly_canonical(buffer.data(), error);
-    if (!error)
-    {
-        return canonical.string();
-    }
-    return std::string(buffer.data());
-#else
-    std::error_code error;
-    auto const path = std::filesystem::read_symlink("/proc/self/exe", error);
-    if (error)
-    {
-        return std::nullopt;
-    }
-    return path.string();
-#endif
-}
-
 std::vector<std::filesystem::path> icon_candidate_paths()
 {
     std::vector<std::filesystem::path> paths;
@@ -187,9 +136,9 @@ std::vector<std::filesystem::path> icon_candidate_paths()
     }
     paths.emplace_back(OIT_INSTALL_ICON_PATH);
 
-    if (auto const executable = current_executable_path())
+    if (auto const executable = process::executable_path())
     {
-        auto const bin_dir = std::filesystem::path(*executable).parent_path();
+        auto const bin_dir = executable->parent_path();
         paths.push_back(bin_dir.parent_path() / "share" / "icons" / "hicolor" / "512x512" / "apps" /
                         "io.github.aelxtpt.oit.png");
     }
@@ -224,9 +173,9 @@ std::vector<std::filesystem::path> font_candidate_paths()
     }
     paths.emplace_back(OIT_INSTALL_FONT_PATH);
 
-    if (auto const executable = current_executable_path())
+    if (auto const executable = process::executable_path())
     {
-        auto const bin_dir = std::filesystem::path(*executable).parent_path();
+        auto const bin_dir = executable->parent_path();
 #if defined(OIT_PLATFORM_MACOS)
         paths.push_back(bin_dir.parent_path() / "Resources" / "fonts" / "JetBrainsMono-Regular.ttf");
 #else
@@ -263,118 +212,6 @@ void load_ui_font(ImGuiIO& io, float ui_scale)
     }
 
     io.Fonts->AddFontDefault();
-}
-
-#if defined(OIT_PLATFORM_LINUX)
-void append_env_assignment(std::vector<std::string>& args, char const* name)
-{
-    char const* value = std::getenv(name);
-    if (value != nullptr && value[0] != '\0')
-    {
-        args.push_back(std::string(name) + "=" + value);
-    }
-}
-
-bool matches_installed_gui_path(std::string const& path)
-{
-    std::filesystem::path const current(path);
-    std::filesystem::path const installed(OIT_INSTALL_GUI_PATH);
-    std::error_code error;
-    if (std::filesystem::equivalent(current, installed, error))
-    {
-        return true;
-    }
-    return current == installed;
-}
-
-int wait_status_to_exit_code(int status)
-{
-    if (WIFEXITED(status))
-    {
-        return WEXITSTATUS(status);
-    }
-    if (WIFSIGNALED(status))
-    {
-        return 128 + WTERMSIG(status);
-    }
-    return 1;
-}
-#endif
-
-std::optional<int> relaunch_as_root()
-{
-#if defined(OIT_PLATFORM_LINUX)
-    if (running_as_root() || env_enabled("OIT_NO_ELEVATE") || env_enabled("OIT_ELEVATION_ATTEMPTED"))
-    {
-        return std::nullopt;
-    }
-
-    auto const executable = current_executable_path();
-    if (!executable)
-    {
-        std::fprintf(stderr,
-                     "OIT: unable to resolve /proc/self/exe; "
-                     "continuing unprivileged\n");
-        return std::nullopt;
-    }
-
-    std::vector<std::string> args = {
-            "/usr/bin/pkexec",
-    };
-    if (matches_installed_gui_path(*executable))
-    {
-        args.push_back(*executable);
-    }
-    else
-    {
-        args.push_back("/usr/bin/env");
-        args.push_back("OIT_ELEVATION_ATTEMPTED=1");
-        append_env_assignment(args, "DISPLAY");
-        append_env_assignment(args, "XAUTHORITY");
-        append_env_assignment(args, "WAYLAND_DISPLAY");
-        append_env_assignment(args, "XDG_RUNTIME_DIR");
-        append_env_assignment(args, "DBUS_SESSION_BUS_ADDRESS");
-        args.push_back(*executable);
-    }
-
-    std::vector<char*> argv;
-    argv.reserve(args.size() + 1);
-    for (auto& arg : args)
-    {
-        argv.push_back(arg.data());
-    }
-    argv.push_back(nullptr);
-
-    pid_t const child = fork();
-    if (child == -1)
-    {
-        std::fprintf(stderr, "OIT: fork for pkexec failed: %s; continuing unprivileged\n", std::strerror(errno));
-        return std::nullopt;
-    }
-    if (child == 0)
-    {
-        execv(args.front().c_str(), argv.data());
-        std::fprintf(stderr, "OIT: exec pkexec failed: %s\n", std::strerror(errno));
-        _exit(127);
-    }
-
-    int status = 0;
-    if (waitpid(child, &status, 0) == -1)
-    {
-        std::fprintf(stderr, "OIT: waitpid for pkexec failed: %s; continuing unprivileged\n", std::strerror(errno));
-        return std::nullopt;
-    }
-
-    int const code = wait_status_to_exit_code(status);
-    if (code != 0)
-    {
-        std::fprintf(stderr, "OIT: pkexec exited with %d; continuing unprivileged\n", code);
-        return std::nullopt;
-    }
-    return 0;
-#else
-    return std::nullopt;
-#endif
 }
 
 void setup_vulkan(ImVector<char const*> instance_extensions)
@@ -1879,6 +1716,8 @@ private:
     [[nodiscard]] AppConfig current_config() const;
     void handle_shortcuts();
     void draw();
+    void draw_application_menu();
+    void draw_privilege_modal();
     void draw_top_bar();
     void draw_processes();
     void draw_process_list(std::vector<ProcessRow const*> const& matching_rows, ImVec2 size);
@@ -1963,6 +1802,8 @@ private:
     bool have_snapshot_ = false;
     bool show_process_properties_ = false;
     bool show_ui_scale_restart_notice_ = false;
+    bool open_privilege_popup_ = false;
+    bool elevation_requested_ = false;
     bool auto_refresh_ = true;
     int refresh_ms_ = 1000;
     float ui_scale_ = 1.15F;
@@ -2605,10 +2446,13 @@ void GuiState::draw()
 
     constexpr ImGuiWindowFlags root_flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
                                             ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                                            ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus;
+                                            ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus |
+                                            ImGuiWindowFlags_MenuBar;
 
     ImGui::Begin("OIT##root", nullptr, root_flags);
     handle_shortcuts();
+    draw_application_menu();
+    draw_privilege_modal();
     draw_top_bar();
 
     if (!have_snapshot_)
@@ -2700,10 +2544,6 @@ void GuiState::draw()
 
 int GuiState::run()
 {
-    if (auto const elevated_exit = relaunch_as_root())
-    {
-        return *elevated_exit;
-    }
     load_config();
 
     auto const config_parent = config_store_.path().parent_path();
@@ -2877,6 +2717,10 @@ int GuiState::run()
             frame_render(window_data, draw_data);
             frame_present(window_data);
         }
+        if (elevation_requested_)
+        {
+            done = true;
+        }
     }
 
     VkResult err = vkDeviceWaitIdle(g_device);
@@ -2902,6 +2746,12 @@ int GuiState::run()
     SDL_DestroySurface(window_icon);
     SDL_DestroyWindow(window);
     SDL_Quit();
+
+    if (elevation_requested_)
+    {
+        return relaunch_gui_as_administrator();
+    }
+
     return 0;
 }
 

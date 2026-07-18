@@ -1,4 +1,39 @@
 // Included by GuiApp.cpp; keep GuiState section methods grouped by UI area.
+void GuiState::draw_privilege_modal()
+{
+    if (open_privilege_popup_)
+    {
+        ImGui::OpenPopup("Run as Administrator");
+        open_privilege_popup_ = false;
+    }
+
+    if (!ImGui::BeginPopupModal("Run as Administrator", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        return;
+    }
+
+    ImGui::TextWrapped("OIT will close the current local session and ask the operating system for administrator "
+                       "authentication.");
+    ImGui::TextWrapped("The relaunched GUI can inspect restricted process data and perform system-wide actions.");
+    ImGui::Spacing();
+    ImGui::TextColored(ui::palette().warning,
+                       "Only use administrator mode while you need the additional access.");
+    ImGui::Separator();
+
+    if (ui::button("Relaunch as Administrator", ui::Tone::warning, ImVec2(230.0F, 0.0F)))
+    {
+        elevation_requested_ = true;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", ImVec2(100.0F, 0.0F)))
+    {
+        ImGui::CloseCurrentPopup();
+    }
+
+    ImGui::EndPopup();
+}
+
 void GuiState::draw_action_modal()
 {
     if (open_action_popup_)

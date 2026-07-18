@@ -1,4 +1,32 @@
 // Included by GuiApp.cpp; keep GuiState section methods grouped by UI area.
+void GuiState::draw_application_menu()
+{
+    if (!ImGui::BeginMenuBar())
+    {
+        return;
+    }
+
+    if (ImGui::BeginMenu("OIT"))
+    {
+        if (target_config_.ssh_target)
+        {
+            ImGui::MenuItem("Remote privileges are managed over SSH", nullptr, false, false);
+        }
+        else if (process::has_administrator_privileges())
+        {
+            ImGui::MenuItem("Administrator Session Active", nullptr, true, false);
+        }
+        else if (ImGui::MenuItem("Run as Administrator..."))
+        {
+            open_privilege_popup_ = true;
+        }
+
+        ImGui::EndMenu();
+    }
+
+    ImGui::EndMenuBar();
+}
+
 void GuiState::draw_top_bar()
 {
     auto const worker_status = snapshot_worker_.status();
@@ -25,7 +53,9 @@ void GuiState::draw_top_bar()
     float const content_width = ImGui::GetContentRegionAvail().x;
     bool const compact_header = content_width < 900.0F;
 
-    auto const privilege_label = target_config_.ssh_target ? "remote" : (running_as_root() ? "root" : "unprivileged");
+    auto const privilege_label = target_config_.ssh_target
+                                         ? "remote SSH identity"
+                                         : (process::has_administrator_privileges() ? "administrator" : "standard user");
     ImGui::TextDisabled("%s | kernel %s | target %s | %s",
                         perf.distro.c_str(),
                         perf.kernel_release.c_str(),

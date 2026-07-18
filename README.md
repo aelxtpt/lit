@@ -104,19 +104,16 @@ On GUI builds:
 ./build/oit-gui --target ssh://user@linux-host
 ```
 
-The Linux GUI requests elevation with Polkit when needed. macOS GUI builds run
-without Polkit relaunch. Running unprivileged
-still works, but kernel-restricted fields and administrative actions may be
-unavailable.
+The GUI starts as the current user. For a local target, choose
+`OIT > Run as Administrator...` to relaunch after native authentication: Polkit
+on Linux or the macOS administrator prompt. The menu and top status line show
+when the local session is elevated. Running as a standard user still works, but
+restricted fields and system-wide actions may be unavailable.
 
 For SSH GUI targets, use `--remote-oitctl /path/to/oitctl` when the remote
-binary is not in the login path.
-
-For Linux development smoke tests without elevation:
-
-```sh
-OIT_NO_ELEVATE=1 ./build/oit-gui
-```
+binary is not in the login path. Local elevation is intentionally unavailable
+for SSH targets because remote privileges come from the SSH identity and the
+remote host's authorization policy.
 
 ## Privileges
 
