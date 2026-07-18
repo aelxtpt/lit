@@ -1,13 +1,27 @@
-# LIT Feature Map
+# OIT Feature Map
 
-## Implemented in the current foundation
+## Cross-Platform Foundation
+
+- Target OS abstraction through virtual `TargetBackend` implementations.
+- Local Linux backend backed by the existing `/proc`, `/sys`, systemd, netlink,
+  startup, process-action, and eBPF collectors.
+- Local macOS backend backed by Darwin APIs for processes, performance, launchd
+  inventory, startup plist inventory, mounts, network interfaces, and socket
+  ownership.
+- Console UI shell with table rendering, JSON output, watch mode, and filters to
+  skip heavier collectors.
+- Capability model for platform-specific features that do not have equivalent
+  semantics on every OS.
+
+## Linux Backend
 
 - Process list from `/proc`, including PID, PPID, user, state, command, exe, cwd,
   memory, I/O counters, FD count, thread count, priority, nice, and kernel-thread
   detection.
 - Process details model for threads, file descriptors, memory maps, environment,
   credentials, namespaces, cgroups, and sockets.
-- Process actions: terminate, kill, suspend, resume, nice, and CPU affinity.
+- Process actions: terminate, kill, suspend, resume, nice, CPU affinity, process
+  groups, process trees, and cgroup freezer.
 - Performance snapshot from `/proc` and `/sys`: CPU, load, memory, PSI memory,
   disks, network interfaces, uptime, distro, kernel, GPUs, and hwmon sensors.
 - Network connections from `/proc/net/{tcp,tcp6,udp,udp6}` with socket inode to
@@ -15,30 +29,44 @@
 - systemd unit inventory and action wrappers.
 - Startup inventory from XDG autostart, enabled systemd unit files, and reboot
   cron entries.
-- Console UI shell with table rendering, JSON output, watch mode, and filters to
-  skip heavy collectors.
 - Dear ImGui + SDL3 + Vulkan GUI executable with dockable windows for processes,
   performance, services, startup entries, connections, system information, and
   settings.
-- ImPlot system history for CPU and memory usage.
 - Disk workspace with devices, mounts, manual usage analysis, largest-items
   ranking, expandable usage tree, top process I/O, and safe maintenance actions.
-- GUI process controls for terminate, kill, suspend, and resume with confirmation
-  modals.
-- Global Events tab with action history, timestamps, filtering, copy, and export.
 - eBPF collector integration with CO-RE sources for network, process, and disk
   probes when libbpf, bpftool, clang, and kernel BTF are available, with a
   graceful fallback otherwise.
-- Install metadata for desktop launchers, scalable icons, AppStream, Polkit,
-  CPack TGZ/RPM/DEB metadata, and an AppImage/AppDir helper.
-- Unit tests for the fragile parsers and severity scoring.
 
-## Roadmap
+## macOS Backend
 
-- Full GUI polish: saved docking layouts, icon font labels, table sorting
-  callbacks, movable/resizable advanced modals, theme editor, and tray graphs.
-- Broader libbpf collector coverage for the `src/bpf/*.bpf.c` probes.
-- Stable row reservation, grouped process tree, persisted column layout, context
-  menu customization, compact vertical monitor widget, and keyboard navigation.
-- Native packaging refinements such as distro-specific dependency metadata,
-  release signing, and CI-built AppImage, `.deb`, and `.rpm` artifacts.
+- Process list from `libproc`, including PID, PPID, user, state, executable path,
+  memory, FD count, thread count, priority, nice, and system-process detection.
+- Process details with parent/children, vnode file descriptors, socket file
+  descriptors, process credentials, and cwd when permitted.
+- Process actions: terminate, kill, stop, resume, process group signals, process
+  tree signals, and nice/priority changes.
+- Performance snapshot from Mach, `sysctl`, `getmntinfo`, and `getifaddrs`:
+  CPU, load, memory, swap, mounts, disk placeholders, network interfaces,
+  uptime when permitted, OS version, and kernel version.
+- launchd user service inventory through `launchctl list`.
+- Startup inventory from system and user LaunchAgent/LaunchDaemon plist
+  directories.
+- Socket inventory with process ownership through `libproc` fd inspection.
+
+## Known Parity Gaps
+
+- macOS GUI build is still gated off while the GUI action workers are migrated
+  from Linux concrete providers to `TargetBackend`.
+- macOS service actions need a launchd-safe action layer before being exposed.
+- macOS startup plist editing needs proper plist parsing/writing before being
+  exposed as an action.
+- Linux eBPF, Linux cgroup freezer, and Linux-style CPU affinity have no direct
+  macOS equivalent and remain capability-gated.
+- macOS sensors and GPU telemetry require a separate IOKit/SMC-oriented backend.
+
+## Packaging
+
+- Linux install metadata for desktop launchers, scalable icons, AppStream,
+  Polkit, CPack TGZ/RPM/DEB metadata, and an AppImage/AppDir helper.
+- macOS packaging is not implemented yet.

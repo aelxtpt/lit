@@ -14,10 +14,10 @@
 namespace lt
 {
 
-class Sampler
+class LinuxSampler
 {
 public:
-    Sampler();
+    LinuxSampler();
 
     [[nodiscard]] SystemSnapshot sample();
 

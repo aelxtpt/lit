@@ -1,5 +1,7 @@
 #include "app/App.hpp"
 
+#include "target/TargetFactory.hpp"
+
 #include <chrono>
 #include <iostream>
 #include <thread>
@@ -7,7 +9,10 @@
 namespace lt
 {
 
-App::App(int argc, char** argv) : options_(parse_command_line(argc, argv)), config_(ConfigStore().load())
+App::App(int argc, char** argv)
+    : options_(parse_command_line(argc, argv))
+    , config_(ConfigStore().load())
+    , target_(create_local_target_backend())
 {
     if (options_.process_limit == 30)
     {
@@ -39,19 +44,20 @@ int App::run()
 
     if (options_.version)
     {
-        std::cout << "litctl 0.1.0\n";
+        std::cout << "oitctl 0.1.0\n";
         return 0;
     }
 
-    sampler_.set_collect_services(options_.include_services);
-    sampler_.set_collect_startup(options_.include_startup);
-    sampler_.set_collect_connections(options_.include_connections);
+    SampleOptions sample_options;
+    sample_options.collect_services = options_.include_services;
+    sample_options.collect_startup = options_.include_startup;
+    sample_options.collect_connections = options_.include_connections;
 
     if (options_.watch)
     {
         while (true)
         {
-            auto const snapshot = sampler_.sample();
+            auto const snapshot = target_->sample(sample_options);
             std::cout << "\x1b[2J\x1b[H";
             ui_.render(snapshot, std::cout, options_);
             std::cout.flush();
@@ -59,7 +65,7 @@ int App::run()
         }
     }
 
-    auto const first = sampler_.sample();
+    auto const first = target_->sample(sample_options);
     if (options_.json)
     {
         ui_.render_json(first, std::cout, options_);

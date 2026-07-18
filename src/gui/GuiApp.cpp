@@ -1,7 +1,7 @@
 #include "gui/GuiApp.hpp"
 
 #include "app/Config.hpp"
-#include "core/Sampler.hpp"
+#include "platform/linux/LinuxSampler.hpp"
 #include "gui/UiKit.hpp"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
@@ -103,7 +103,7 @@ bool env_enabled(char const* name)
 
 float ui_scale_from_env(float fallback)
 {
-    char const* value = std::getenv("LIT_UI_SCALE");
+    char const* value = std::getenv("OIT_UI_SCALE");
     if (value == nullptr || value[0] == '\0')
     {
         return fallback;
@@ -123,20 +123,20 @@ bool running_as_root()
     return geteuid() == 0;
 }
 
-#ifndef LIT_INSTALL_GUI_PATH
-    #define LIT_INSTALL_GUI_PATH "/usr/bin/lit-gui"
+#ifndef OIT_INSTALL_GUI_PATH
+    #define OIT_INSTALL_GUI_PATH "/usr/bin/oit-gui"
 #endif
 
-#ifndef LIT_INSTALL_ICON_PATH
-    #define LIT_INSTALL_ICON_PATH "/usr/share/icons/hicolor/512x512/apps/io.github.aelxtpt.lit.png"
+#ifndef OIT_INSTALL_ICON_PATH
+    #define OIT_INSTALL_ICON_PATH "/usr/share/icons/hicolor/512x512/apps/io.github.aelxtpt.oit.png"
 #endif
 
-#ifndef LIT_SOURCE_ICON_PATH
-    #define LIT_SOURCE_ICON_PATH ""
+#ifndef OIT_SOURCE_ICON_PATH
+    #define OIT_SOURCE_ICON_PATH ""
 #endif
 
-constexpr const char* kAppName = "LIT";
-constexpr char const* kAppFullName = "LIT - Linux Internals Toolkit";
+constexpr const char* kAppName = "OIT";
+constexpr char const* kAppFullName = "OIT - OS Internals Toolkit";
 
 std::optional<std::string> current_executable_path()
 {
@@ -152,24 +152,24 @@ std::optional<std::string> current_executable_path()
 std::vector<std::filesystem::path> icon_candidate_paths()
 {
     std::vector<std::filesystem::path> paths;
-    if (std::string_view(LIT_SOURCE_ICON_PATH).size() > 0)
+    if (std::string_view(OIT_SOURCE_ICON_PATH).size() > 0)
     {
-        paths.emplace_back(LIT_SOURCE_ICON_PATH);
+        paths.emplace_back(OIT_SOURCE_ICON_PATH);
     }
-    paths.emplace_back(LIT_INSTALL_ICON_PATH);
+    paths.emplace_back(OIT_INSTALL_ICON_PATH);
 
     if (auto const executable = current_executable_path())
     {
         auto const bin_dir = std::filesystem::path(*executable).parent_path();
         paths.push_back(bin_dir.parent_path() / "share" / "icons" / "hicolor" / "512x512" / "apps" /
-                        "io.github.aelxtpt.lit.png");
+                        "io.github.aelxtpt.oit.png");
     }
     paths.emplace_back("packaging/icons/hicolor/512x512/apps/"
-                       "io.github.aelxtpt.lit.png");
+                       "io.github.aelxtpt.oit.png");
     return paths;
 }
 
-SDL_Surface* load_lit_window_icon()
+SDL_Surface* load_oit_window_icon()
 {
     for (auto const& path : icon_candidate_paths())
     {
@@ -198,7 +198,7 @@ void append_env_assignment(std::vector<std::string>& args, char const* name)
 bool matches_installed_gui_path(std::string const& path)
 {
     std::filesystem::path const current(path);
-    std::filesystem::path const installed(LIT_INSTALL_GUI_PATH);
+    std::filesystem::path const installed(OIT_INSTALL_GUI_PATH);
     std::error_code error;
     if (std::filesystem::equivalent(current, installed, error))
     {
@@ -222,7 +222,7 @@ int wait_status_to_exit_code(int status)
 
 std::optional<int> relaunch_as_root()
 {
-    if (running_as_root() || env_enabled("LIT_NO_ELEVATE") || env_enabled("LIT_ELEVATION_ATTEMPTED"))
+    if (running_as_root() || env_enabled("OIT_NO_ELEVATE") || env_enabled("OIT_ELEVATION_ATTEMPTED"))
     {
         return std::nullopt;
     }
@@ -231,7 +231,7 @@ std::optional<int> relaunch_as_root()
     if (!executable)
     {
         std::fprintf(stderr,
-                     "LIT: unable to resolve /proc/self/exe; "
+                     "OIT: unable to resolve /proc/self/exe; "
                      "continuing unprivileged\n");
         return std::nullopt;
     }
@@ -246,7 +246,7 @@ std::optional<int> relaunch_as_root()
     else
     {
         args.push_back("/usr/bin/env");
-        args.push_back("LIT_ELEVATION_ATTEMPTED=1");
+        args.push_back("OIT_ELEVATION_ATTEMPTED=1");
         append_env_assignment(args, "DISPLAY");
         append_env_assignment(args, "XAUTHORITY");
         append_env_assignment(args, "WAYLAND_DISPLAY");
@@ -266,27 +266,27 @@ std::optional<int> relaunch_as_root()
     pid_t const child = fork();
     if (child == -1)
     {
-        std::fprintf(stderr, "LIT: fork for pkexec failed: %s; continuing unprivileged\n", std::strerror(errno));
+        std::fprintf(stderr, "OIT: fork for pkexec failed: %s; continuing unprivileged\n", std::strerror(errno));
         return std::nullopt;
     }
     if (child == 0)
     {
         execv(args.front().c_str(), argv.data());
-        std::fprintf(stderr, "LIT: exec pkexec failed: %s\n", std::strerror(errno));
+        std::fprintf(stderr, "OIT: exec pkexec failed: %s\n", std::strerror(errno));
         _exit(127);
     }
 
     int status = 0;
     if (waitpid(child, &status, 0) == -1)
     {
-        std::fprintf(stderr, "LIT: waitpid for pkexec failed: %s; continuing unprivileged\n", std::strerror(errno));
+        std::fprintf(stderr, "OIT: waitpid for pkexec failed: %s; continuing unprivileged\n", std::strerror(errno));
         return std::nullopt;
     }
 
     int const code = wait_status_to_exit_code(status);
     if (code != 0)
     {
-        std::fprintf(stderr, "LIT: pkexec exited with %d; continuing unprivileged\n", code);
+        std::fprintf(stderr, "OIT: pkexec exited with %d; continuing unprivileged\n", code);
         return std::nullopt;
     }
     return 0;
@@ -1525,7 +1525,7 @@ std::filesystem::path event_export_path(ConfigStore const& config_store)
     {
         return parent / "events.log";
     }
-    return "lit-events.log";
+    return "oit-events.log";
 }
 
 std::string process_event_message(ProcessEvent const& event)
@@ -1918,7 +1918,7 @@ public:
 private:
     void run_loop()
     {
-        Sampler sampler;
+        LinuxSampler sampler;
         std::vector<ServiceUnit> cached_services;
         std::vector<StartupEntry> cached_startup;
         std::vector<SocketInfo> cached_connections;
@@ -4402,7 +4402,7 @@ void GuiState::open_service_override_modal()
     }
     requested_override_text_ = "# " + service_unit_label(selected_service_scope_, *selected_service_) +
                                "\n"
-                               "# Drop-in override created by LIT.\n"
+                               "# Drop-in override created by OIT.\n"
                                "# Add only the settings you want to override.\n"
                                "\n[Service]\n";
     open_service_override_popup_ = true;
@@ -8590,7 +8590,7 @@ void GuiState::draw_settings()
     ImGui::Checkbox("Auto refresh", &auto_refresh_);
     ImGui::SliderInt("Refresh interval", &refresh_ms_, 250, 5000);
     ImGui::SliderFloat("UI scale", &ui_scale_, 0.75F, 2.0F, "%.2f");
-    ImGui::TextDisabled("Restart LIT to apply UI scale changes.");
+    ImGui::TextDisabled("Restart OIT to apply UI scale changes.");
     if (ImGui::Button("Save Preferences"))
     {
         save_config();
@@ -8608,7 +8608,7 @@ void GuiState::draw_settings()
     }
     if (ImGui::BeginPopupModal("UI scale restart required", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        ImGui::TextUnformatted("Restart LIT to apply saved UI scale changes.");
+        ImGui::TextUnformatted("Restart OIT to apply saved UI scale changes.");
         ImGui::Separator();
         if (ImGui::Button("OK", ImVec2(90.0F, 0.0F)))
         {
@@ -8640,7 +8640,7 @@ void GuiState::draw()
                                             ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                             ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus;
 
-    ImGui::Begin("LIT##root", nullptr, root_flags);
+    ImGui::Begin("OIT##root", nullptr, root_flags);
     handle_shortcuts();
     draw_top_bar();
 
@@ -8748,7 +8748,7 @@ int GuiState::run()
     }
     else
     {
-        imgui_ini_path_ = "lit-imgui.ini";
+        imgui_ini_path_ = "oit-imgui.ini";
     }
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
@@ -8768,7 +8768,7 @@ int GuiState::run()
         SDL_Quit();
         return 1;
     }
-    SDL_Surface* window_icon = load_lit_window_icon();
+    SDL_Surface* window_icon = load_oit_window_icon();
     if (window_icon != nullptr)
     {
         (void)SDL_SetWindowIcon(window, window_icon);

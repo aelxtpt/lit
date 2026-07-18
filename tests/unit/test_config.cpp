@@ -13,7 +13,7 @@ namespace
 
 std::filesystem::path temp_config_dir()
 {
-    return std::filesystem::temp_directory_path() / ("lit-config-test-" + std::to_string(::getpid()));
+    return std::filesystem::temp_directory_path() / ("oit-config-test-" + std::to_string(::getpid()));
 }
 
 void saves_and_loads_gui_preferences()
@@ -91,7 +91,7 @@ void load_keeps_defaults_for_malformed_values()
 
 void save_supports_plain_relative_file_path()
 {
-    auto const path = std::filesystem::path("lit-config-plain-test.toml");
+    auto const path = std::filesystem::path("oit-config-plain-test.toml");
     std::filesystem::remove(path);
 
     ConfigStore(path).save(AppConfig{});

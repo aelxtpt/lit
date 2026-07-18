@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve LIT.
+Thanks for helping improve OIT.
 
 ## Development Setup
 

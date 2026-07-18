@@ -1,6 +1,6 @@
 # Security Policy
 
-LIT interacts with privileged Linux APIs and can perform administrative actions.
+OIT interacts with privileged operating-system APIs and can perform administrative actions.
 Security reports are taken seriously.
 
 ## Reporting
@@ -14,7 +14,7 @@ Please include:
 
 - Affected version or commit.
 - Distribution and kernel version.
-- Whether LIT was running as root or unprivileged.
+- Whether OIT was running as root/admin or unprivileged.
 - Steps to reproduce.
 - Expected and observed behavior.
 

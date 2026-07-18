@@ -1,4 +1,4 @@
-function(lit_apply_warnings target_name)
+function(oit_apply_warnings target_name)
   target_compile_options(${target_name} PRIVATE
     -Wall
     -Wextra

@@ -106,9 +106,9 @@ CommandLineOptions parse_command_line(int argc, char** argv)
 std::string command_line_help()
 {
     std::ostringstream out;
-    out << "litctl 0.1.0\n\n"
+    out << "oitctl 0.1.0\n\n"
         << "Usage:\n"
-        << "  litctl [--once|--watch] [--json] [--processes N]\n\n"
+        << "  oitctl [--once|--watch] [--json] [--processes N]\n\n"
         << "Options:\n"
         << "  -h, --help            Show this help text\n"
         << "  --version             Show version\n"
@@ -117,7 +117,7 @@ std::string command_line_help()
         << "  --json                Render the snapshot as JSON\n"
         << "  -n, --processes N     Limit rendered processes, 0 means all\n"
         << "  --refresh-ms N        Watch refresh interval, minimum 100 ms\n"
-        << "  --no-services         Skip systemd service collection\n"
+        << "  --no-services         Skip service collection\n"
         << "  --no-startup          Skip startup entry collection\n"
         << "  --no-connections      Skip socket/connection collection\n";
     return out.str();

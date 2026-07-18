@@ -20,7 +20,7 @@ void bpf_runtime_status_matches_build_capabilities()
     bool const loaded = manager.load();
     auto const status = manager.runtime_status();
 
-#ifdef LIT_HAVE_LIBBPF
+#ifdef OIT_HAVE_LIBBPF
     require(status.available, "libbpf build should report eBPF available");
     require(contains(status.status, "libbpf"), "libbpf build should mention libbpf in status");
 #else
@@ -28,7 +28,7 @@ void bpf_runtime_status_matches_build_capabilities()
     require(!loaded, "non-libbpf build should not load collectors");
 #endif
 
-#ifdef LIT_HAVE_BPF_SKELETONS
+#ifdef OIT_HAVE_BPF_SKELETONS
     require(!status.collectors.empty(), "BPF skeleton build should expose collector statuses");
     require(contains(status.collectors.front(), "proc_events"), "first BPF collector should be proc_events");
 #endif
@@ -38,7 +38,7 @@ void bpf_runtime_status_matches_build_capabilities()
         require(!loaded, "unprivileged test run should not load BPF collectors");
         require(!status.loaded, "unprivileged status should report not loaded");
         require(!status.privileged, "unprivileged status should report no privilege");
-#ifdef LIT_HAVE_LIBBPF
+#ifdef OIT_HAVE_LIBBPF
         require(contains(status.status, "root/CAP_BPF"), "unprivileged libbpf status should mention root/CAP_BPF");
 #endif
     }

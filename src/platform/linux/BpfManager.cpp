@@ -1,11 +1,11 @@
 #include "platform/linux/BpfManager.hpp"
 
-#ifdef LIT_HAVE_LIBBPF
+#ifdef OIT_HAVE_LIBBPF
     #include <bpf/bpf.h>
     #include <bpf/libbpf.h>
 #endif
 
-#ifdef LIT_HAVE_BPF_SKELETONS
+#ifdef OIT_HAVE_BPF_SKELETONS
     #include "disk_io.skel.h"
     #include "net_io.skel.h"
     #include "proc_events.skel.h"
@@ -108,7 +108,7 @@ std::string process_event_command(ProcEventRecord const& record)
 
 std::string libbpf_version_label()
 {
-#ifdef LIT_HAVE_LIBBPF
+#ifdef OIT_HAVE_LIBBPF
     return std::string("libbpf ") + libbpf_version_string();
 #else
     return "libbpf";
@@ -140,14 +140,14 @@ bool BpfManager::load()
 {
     unload();
 
-#ifdef LIT_HAVE_LIBBPF
+#ifdef OIT_HAVE_LIBBPF
     available_ = true;
     privileged_ = geteuid() == 0;
     loaded_ = false;
     previous_counters_.clear();
     collectors_ = {"proc_events: skeleton pending", "net_io: skeleton pending", "disk_io: skeleton pending"};
 
-    #ifdef LIT_HAVE_BPF_SKELETONS
+    #ifdef OIT_HAVE_BPF_SKELETONS
     collectors_ = {"proc_events: available", "net_io: available", "disk_io: available"};
     status_ = libbpf_version_label() + " available; ";
     if (!privileged_)
@@ -198,7 +198,7 @@ bool BpfManager::load()
     return loaded_;
 }
 
-#ifdef LIT_HAVE_BPF_SKELETONS
+#ifdef OIT_HAVE_BPF_SKELETONS
 bool BpfManager::load_proc_events()
 {
     proc_events_ = proc_events_bpf__open();
@@ -334,7 +334,7 @@ void BpfManager::unload_disk_io()
 
 void BpfManager::unload()
 {
-#ifdef LIT_HAVE_BPF_SKELETONS
+#ifdef OIT_HAVE_BPF_SKELETONS
     unload_proc_events();
     unload_net_io();
     unload_disk_io();
@@ -350,7 +350,7 @@ BpfRuntimeStatus BpfManager::runtime_status() const
 
 std::optional<ProcessIoDelta> BpfManager::read_process_io(Pid pid)
 {
-#ifdef LIT_HAVE_BPF_SKELETONS
+#ifdef OIT_HAVE_BPF_SKELETONS
     if ((net_io_ == nullptr && disk_io_ == nullptr) || pid <= 0)
     {
         return std::nullopt;
@@ -414,7 +414,7 @@ std::optional<ProcessIoDelta> BpfManager::read_process_io(Pid pid)
 
 std::vector<ProcessEvent> BpfManager::drain_events()
 {
-#ifdef LIT_HAVE_BPF_SKELETONS
+#ifdef OIT_HAVE_BPF_SKELETONS
     if (proc_events_ring_buffer_ != nullptr)
     {
         int const rc = ring_buffer__poll(proc_events_ring_buffer_, 0);
@@ -433,7 +433,7 @@ std::vector<ProcessEvent> BpfManager::drain_events()
     return events;
 }
 
-#ifdef LIT_HAVE_BPF_SKELETONS
+#ifdef OIT_HAVE_BPF_SKELETONS
 int BpfManager::handle_proc_event(void* ctx, void* data, std::size_t size)
 {
     if (ctx == nullptr || data == nullptr || size < sizeof(ProcEventRecord))

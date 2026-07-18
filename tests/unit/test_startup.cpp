@@ -14,7 +14,7 @@ namespace
 
 std::filesystem::path temp_startup_dir()
 {
-    return std::filesystem::temp_directory_path() / ("lit-startup-test-" + std::to_string(::getpid()));
+    return std::filesystem::temp_directory_path() / ("oit-startup-test-" + std::to_string(::getpid()));
 }
 
 void write_file(std::filesystem::path const& path, std::string const& content)

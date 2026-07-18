@@ -85,7 +85,7 @@ void render_header(SystemSnapshot const& snapshot, std::ostream& out)
     auto const used = perf.memory.total_bytes > perf.memory.available_bytes
                               ? perf.memory.total_bytes - perf.memory.available_bytes
                               : 0;
-    out << "LIT 0.1.0\n";
+    out << "OIT 0.1.0\n";
     out << perf.distro << " | kernel " << perf.kernel_release << " | uptime " << perf.uptime.count() / 3600 << "h "
         << (perf.uptime.count() / 60) % 60 << "m\n";
     out << "Load " << perf.load1 << " " << perf.load5 << " " << perf.load15 << " | CPU ";

@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(LIT
+project(OIT
   VERSION 0.1.0
-  DESCRIPTION "Linux Internals Toolkit"
+  DESCRIPTION "OS Internals Toolkit"
   LANGUAGES CXX)
 
 include(GNUInstallDirs)
@@ -11,169 +11,202 @@ include(cmake/Dependencies.cmake)
 
 set(CMAKE_INSTALL_REMOVE_ENVIRONMENT_RPATH TRUE)
 
-set(LIT_APP_ID "io.github.aelxtpt.lit")
-set(LIT_HOMEPAGE_URL "https://github.com/aelxtpt/lit")
+set(OIT_APP_ID "io.github.aelxtpt.oit")
+set(OIT_HOMEPAGE_URL "https://github.com/aelxtpt/oit")
 
-find_program(LIT_BPF_CLANG NAMES clang)
-find_program(LIT_BPFTOOL NAMES bpftool)
-
-set(LIT_BPF_TARGET_ARCH "")
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
-  set(LIT_BPF_TARGET_ARCH "__TARGET_ARCH_x86")
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
-  set(LIT_BPF_TARGET_ARCH "__TARGET_ARCH_arm64")
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(riscv64)$")
-  set(LIT_BPF_TARGET_ARCH "__TARGET_ARCH_riscv")
+set(OIT_PLATFORM_LINUX OFF)
+set(OIT_PLATFORM_MACOS OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(OIT_PLATFORM_LINUX ON)
+elseif(APPLE)
+  set(OIT_PLATFORM_MACOS ON)
 endif()
 
-set(LIT_BPF_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/bpf")
-set(LIT_CAN_BUILD_BPF_SKELETONS OFF)
-if(TARGET PkgConfig::LIBBPF
-    AND LIT_BPF_CLANG
-    AND LIT_BPFTOOL
-    AND LIT_BPF_TARGET_ARCH
-    AND EXISTS "/sys/kernel/btf/vmlinux")
-  set(LIT_CAN_BUILD_BPF_SKELETONS ON)
-  set(LIT_VMLINUX_H "${LIT_BPF_GENERATED_DIR}/vmlinux.h")
-  set(LIT_PROC_EVENTS_BPF_O
-      "${LIT_BPF_GENERATED_DIR}/proc_events.bpf.o")
-  set(LIT_PROC_EVENTS_SKEL_H
-      "${LIT_BPF_GENERATED_DIR}/proc_events.skel.h")
-  set(LIT_NET_IO_BPF_O
-      "${LIT_BPF_GENERATED_DIR}/net_io.bpf.o")
-  set(LIT_NET_IO_SKEL_H
-      "${LIT_BPF_GENERATED_DIR}/net_io.skel.h")
-  set(LIT_DISK_IO_BPF_O
-      "${LIT_BPF_GENERATED_DIR}/disk_io.bpf.o")
-  set(LIT_DISK_IO_SKEL_H
-      "${LIT_BPF_GENERATED_DIR}/disk_io.skel.h")
-
-  add_custom_command(
-    OUTPUT "${LIT_VMLINUX_H}"
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${LIT_BPF_GENERATED_DIR}"
-    COMMAND /bin/sh -c "${LIT_BPFTOOL} btf dump file /sys/kernel/btf/vmlinux format c > ${LIT_VMLINUX_H}"
-    VERBATIM)
-
-  add_custom_command(
-    OUTPUT "${LIT_PROC_EVENTS_BPF_O}"
-    COMMAND "${LIT_BPF_CLANG}" -g -O2 -target bpf
-            -Wno-missing-declarations
-            -D${LIT_BPF_TARGET_ARCH}
-            -I${LIT_BPF_GENERATED_DIR}
-            -I${CMAKE_CURRENT_SOURCE_DIR}/src/bpf
-            -c "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/proc_events.bpf.c"
-            -o "${LIT_PROC_EVENTS_BPF_O}"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/proc_events.bpf.c"
-            "${LIT_VMLINUX_H}"
-    VERBATIM)
-
-  add_custom_command(
-    OUTPUT "${LIT_PROC_EVENTS_SKEL_H}"
-    COMMAND /bin/sh -c "${LIT_BPFTOOL} gen skeleton ${LIT_PROC_EVENTS_BPF_O} > ${LIT_PROC_EVENTS_SKEL_H}"
-    DEPENDS "${LIT_PROC_EVENTS_BPF_O}"
-    VERBATIM)
-
-  add_custom_command(
-    OUTPUT "${LIT_NET_IO_BPF_O}"
-    COMMAND "${LIT_BPF_CLANG}" -g -O2 -target bpf
-            -Wno-missing-declarations
-            -D${LIT_BPF_TARGET_ARCH}
-            -I${LIT_BPF_GENERATED_DIR}
-            -I${CMAKE_CURRENT_SOURCE_DIR}/src/bpf
-            -c "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/net_io.bpf.c"
-            -o "${LIT_NET_IO_BPF_O}"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/net_io.bpf.c"
-            "${LIT_VMLINUX_H}"
-    VERBATIM)
-
-  add_custom_command(
-    OUTPUT "${LIT_NET_IO_SKEL_H}"
-    COMMAND /bin/sh -c "${LIT_BPFTOOL} gen skeleton ${LIT_NET_IO_BPF_O} > ${LIT_NET_IO_SKEL_H}"
-    DEPENDS "${LIT_NET_IO_BPF_O}"
-    VERBATIM)
-
-  add_custom_command(
-    OUTPUT "${LIT_DISK_IO_BPF_O}"
-    COMMAND "${LIT_BPF_CLANG}" -g -O2 -target bpf
-            -Wno-missing-declarations
-            -D${LIT_BPF_TARGET_ARCH}
-            -I${LIT_BPF_GENERATED_DIR}
-            -I${CMAKE_CURRENT_SOURCE_DIR}/src/bpf
-            -c "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/disk_io.bpf.c"
-            -o "${LIT_DISK_IO_BPF_O}"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/disk_io.bpf.c"
-            "${LIT_VMLINUX_H}"
-    VERBATIM)
-
-  add_custom_command(
-    OUTPUT "${LIT_DISK_IO_SKEL_H}"
-    COMMAND /bin/sh -c "${LIT_BPFTOOL} gen skeleton ${LIT_DISK_IO_BPF_O} > ${LIT_DISK_IO_SKEL_H}"
-    DEPENDS "${LIT_DISK_IO_BPF_O}"
-    VERBATIM)
-
-  add_custom_target(lit_bpf_skeletons
-    DEPENDS
-      "${LIT_PROC_EVENTS_SKEL_H}"
-      "${LIT_NET_IO_SKEL_H}"
-      "${LIT_DISK_IO_SKEL_H}")
-else()
-  message(STATUS "BPF skeleton generation disabled: clang, bpftool, libbpf, BTF, or target arch missing.")
-endif()
-
-add_library(lit_core
+set(OIT_COMMON_SOURCES
   src/app/App.cpp
   src/app/Command.cpp
   src/app/Config.cpp
-  src/core/Sampler.cpp
   src/core/Severity.cpp
   src/model/Columns.cpp
-  src/platform/linux/Actions.cpp
-  src/platform/linux/BpfManager.cpp
-  src/platform/linux/DesktopEntries.cpp
-  src/platform/linux/Gpu.cpp
-  src/platform/linux/Netlink.cpp
-  src/platform/linux/Procfs.cpp
-  src/platform/linux/Sensors.cpp
-  src/platform/linux/Startup.cpp
-  src/platform/linux/Sysfs.cpp
-  src/platform/linux/Systemd.cpp
+  src/target/TargetBackend.cpp
+  src/target/TargetFactory.cpp
   src/ui/Theme.cpp
   src/ui/UiRoot.cpp)
 
-target_include_directories(lit_core PUBLIC src)
-target_compile_features(lit_core PUBLIC cxx_std_23)
-lit_apply_warnings(lit_core)
+set(OIT_PLATFORM_SOURCES)
+set(OIT_CAN_BUILD_BPF_SKELETONS OFF)
 
-target_link_libraries(lit_core PUBLIC Threads::Threads)
+if(OIT_PLATFORM_LINUX)
+  find_program(OIT_BPF_CLANG NAMES clang)
+  find_program(OIT_BPFTOOL NAMES bpftool)
 
-if(TARGET PkgConfig::SYSTEMD)
-  target_link_libraries(lit_core PUBLIC PkgConfig::SYSTEMD)
+  set(OIT_BPF_TARGET_ARCH "")
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+    set(OIT_BPF_TARGET_ARCH "__TARGET_ARCH_x86")
+  elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    set(OIT_BPF_TARGET_ARCH "__TARGET_ARCH_arm64")
+  elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(riscv64)$")
+    set(OIT_BPF_TARGET_ARCH "__TARGET_ARCH_riscv")
+  endif()
+
+  set(OIT_BPF_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/bpf")
+  if(TARGET PkgConfig::LIBBPF
+      AND OIT_BPF_CLANG
+      AND OIT_BPFTOOL
+      AND OIT_BPF_TARGET_ARCH
+      AND EXISTS "/sys/kernel/btf/vmlinux")
+    set(OIT_CAN_BUILD_BPF_SKELETONS ON)
+    set(OIT_VMLINUX_H "${OIT_BPF_GENERATED_DIR}/vmlinux.h")
+    set(OIT_PROC_EVENTS_BPF_O
+        "${OIT_BPF_GENERATED_DIR}/proc_events.bpf.o")
+    set(OIT_PROC_EVENTS_SKEL_H
+        "${OIT_BPF_GENERATED_DIR}/proc_events.skel.h")
+    set(OIT_NET_IO_BPF_O
+        "${OIT_BPF_GENERATED_DIR}/net_io.bpf.o")
+    set(OIT_NET_IO_SKEL_H
+        "${OIT_BPF_GENERATED_DIR}/net_io.skel.h")
+    set(OIT_DISK_IO_BPF_O
+        "${OIT_BPF_GENERATED_DIR}/disk_io.bpf.o")
+    set(OIT_DISK_IO_SKEL_H
+        "${OIT_BPF_GENERATED_DIR}/disk_io.skel.h")
+
+    add_custom_command(
+      OUTPUT "${OIT_VMLINUX_H}"
+      COMMAND "${CMAKE_COMMAND}" -E make_directory "${OIT_BPF_GENERATED_DIR}"
+      COMMAND /bin/sh -c "${OIT_BPFTOOL} btf dump file /sys/kernel/btf/vmlinux format c > ${OIT_VMLINUX_H}"
+      VERBATIM)
+
+    add_custom_command(
+      OUTPUT "${OIT_PROC_EVENTS_BPF_O}"
+      COMMAND "${OIT_BPF_CLANG}" -g -O2 -target bpf
+              -Wno-missing-declarations
+              -D${OIT_BPF_TARGET_ARCH}
+              -I${OIT_BPF_GENERATED_DIR}
+              -I${CMAKE_CURRENT_SOURCE_DIR}/src/bpf
+              -c "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/proc_events.bpf.c"
+              -o "${OIT_PROC_EVENTS_BPF_O}"
+      DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/proc_events.bpf.c"
+              "${OIT_VMLINUX_H}"
+      VERBATIM)
+
+    add_custom_command(
+      OUTPUT "${OIT_PROC_EVENTS_SKEL_H}"
+      COMMAND /bin/sh -c "${OIT_BPFTOOL} gen skeleton ${OIT_PROC_EVENTS_BPF_O} > ${OIT_PROC_EVENTS_SKEL_H}"
+      DEPENDS "${OIT_PROC_EVENTS_BPF_O}"
+      VERBATIM)
+
+    add_custom_command(
+      OUTPUT "${OIT_NET_IO_BPF_O}"
+      COMMAND "${OIT_BPF_CLANG}" -g -O2 -target bpf
+              -Wno-missing-declarations
+              -D${OIT_BPF_TARGET_ARCH}
+              -I${OIT_BPF_GENERATED_DIR}
+              -I${CMAKE_CURRENT_SOURCE_DIR}/src/bpf
+              -c "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/net_io.bpf.c"
+              -o "${OIT_NET_IO_BPF_O}"
+      DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/net_io.bpf.c"
+              "${OIT_VMLINUX_H}"
+      VERBATIM)
+
+    add_custom_command(
+      OUTPUT "${OIT_NET_IO_SKEL_H}"
+      COMMAND /bin/sh -c "${OIT_BPFTOOL} gen skeleton ${OIT_NET_IO_BPF_O} > ${OIT_NET_IO_SKEL_H}"
+      DEPENDS "${OIT_NET_IO_BPF_O}"
+      VERBATIM)
+
+    add_custom_command(
+      OUTPUT "${OIT_DISK_IO_BPF_O}"
+      COMMAND "${OIT_BPF_CLANG}" -g -O2 -target bpf
+              -Wno-missing-declarations
+              -D${OIT_BPF_TARGET_ARCH}
+              -I${OIT_BPF_GENERATED_DIR}
+              -I${CMAKE_CURRENT_SOURCE_DIR}/src/bpf
+              -c "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/disk_io.bpf.c"
+              -o "${OIT_DISK_IO_BPF_O}"
+      DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/bpf/disk_io.bpf.c"
+              "${OIT_VMLINUX_H}"
+      VERBATIM)
+
+    add_custom_command(
+      OUTPUT "${OIT_DISK_IO_SKEL_H}"
+      COMMAND /bin/sh -c "${OIT_BPFTOOL} gen skeleton ${OIT_DISK_IO_BPF_O} > ${OIT_DISK_IO_SKEL_H}"
+      DEPENDS "${OIT_DISK_IO_BPF_O}"
+      VERBATIM)
+
+    add_custom_target(oit_bpf_skeletons
+      DEPENDS
+        "${OIT_PROC_EVENTS_SKEL_H}"
+        "${OIT_NET_IO_SKEL_H}"
+        "${OIT_DISK_IO_SKEL_H}")
+  else()
+    message(STATUS "BPF skeleton generation disabled: clang, bpftool, libbpf, BTF, or target arch missing.")
+  endif()
+
+  list(APPEND OIT_PLATFORM_SOURCES
+    src/platform/linux/Actions.cpp
+    src/platform/linux/BpfManager.cpp
+    src/platform/linux/DesktopEntries.cpp
+    src/platform/linux/Gpu.cpp
+    src/platform/linux/LinuxBackend.cpp
+    src/platform/linux/LinuxSampler.cpp
+    src/platform/linux/Netlink.cpp
+    src/platform/linux/Procfs.cpp
+    src/platform/linux/Sensors.cpp
+    src/platform/linux/Startup.cpp
+    src/platform/linux/Sysfs.cpp
+    src/platform/linux/Systemd.cpp)
+elseif(OIT_PLATFORM_MACOS)
+  list(APPEND OIT_PLATFORM_SOURCES
+    src/platform/macos/MacBackend.cpp)
 endif()
 
-if(TARGET PkgConfig::LIBUDEV)
-  target_link_libraries(lit_core PUBLIC PkgConfig::LIBUDEV)
+add_library(oit_core
+  ${OIT_COMMON_SOURCES}
+  ${OIT_PLATFORM_SOURCES})
+
+target_include_directories(oit_core PUBLIC src)
+target_compile_features(oit_core PUBLIC cxx_std_23)
+oit_apply_warnings(oit_core)
+
+target_link_libraries(oit_core PUBLIC Threads::Threads)
+
+if(OIT_PLATFORM_LINUX)
+  target_compile_definitions(oit_core PUBLIC OIT_PLATFORM_LINUX=1)
+
+  if(TARGET PkgConfig::SYSTEMD)
+    target_link_libraries(oit_core PUBLIC PkgConfig::SYSTEMD)
+  endif()
+
+  if(TARGET PkgConfig::LIBUDEV)
+    target_link_libraries(oit_core PUBLIC PkgConfig::LIBUDEV)
+  endif()
+
+  if(TARGET PkgConfig::LIBBPF)
+    target_link_libraries(oit_core PUBLIC PkgConfig::LIBBPF)
+    target_compile_definitions(oit_core PUBLIC OIT_HAVE_LIBBPF=1)
+  endif()
+
+  if(OIT_CAN_BUILD_BPF_SKELETONS)
+    add_dependencies(oit_core oit_bpf_skeletons)
+    target_include_directories(oit_core SYSTEM PRIVATE
+      "${OIT_BPF_GENERATED_DIR}")
+    target_compile_definitions(oit_core PUBLIC
+      OIT_HAVE_BPF_SKELETONS=1)
+  endif()
+elseif(OIT_PLATFORM_MACOS)
+  target_compile_definitions(oit_core PUBLIC OIT_PLATFORM_MACOS=1)
+else()
+  target_compile_definitions(oit_core PUBLIC OIT_PLATFORM_UNSUPPORTED=1)
 endif()
 
-if(TARGET PkgConfig::LIBBPF)
-  target_link_libraries(lit_core PUBLIC PkgConfig::LIBBPF)
-  target_compile_definitions(lit_core PUBLIC LIT_HAVE_LIBBPF=1)
-endif()
+add_executable(oitctl src/main.cpp)
+target_link_libraries(oitctl PRIVATE oit_core)
+oit_apply_warnings(oitctl)
 
-if(LIT_CAN_BUILD_BPF_SKELETONS)
-  add_dependencies(lit_core lit_bpf_skeletons)
-  target_include_directories(lit_core SYSTEM PRIVATE
-    "${LIT_BPF_GENERATED_DIR}")
-  target_compile_definitions(lit_core PUBLIC
-    LIT_HAVE_BPF_SKELETONS=1)
-endif()
-
-add_executable(litctl src/main.cpp)
-target_link_libraries(litctl PRIVATE lit_core)
-lit_apply_warnings(litctl)
-
-option(LIT_BUILD_GUI "Build Dear ImGui SDL3/Vulkan GUI" ON)
-set(LIT_GUI_TARGET_BUILT OFF)
-if(LIT_BUILD_GUI
+option(OIT_BUILD_GUI "Build Dear ImGui SDL3/Vulkan GUI" ON)
+set(OIT_GUI_TARGET_BUILT OFF)
+if(OIT_PLATFORM_LINUX
+    AND OIT_BUILD_GUI
     AND TARGET PkgConfig::SDL3
     AND TARGET PkgConfig::VULKAN
     AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui/imgui.h"
@@ -197,103 +230,113 @@ if(LIT_BUILD_GUI
   target_compile_options(imgui_vendor PRIVATE -w)
   target_link_libraries(imgui_vendor PUBLIC PkgConfig::SDL3 PkgConfig::VULKAN)
 
-  add_executable(lit-gui
+  add_executable(oit-gui
     src/gui/main_gui.cpp
     src/gui/GuiApp.cpp
     src/gui/UiKit.cpp)
-  target_link_libraries(lit-gui PRIVATE lit_core imgui_vendor)
-  target_compile_definitions(lit-gui PRIVATE
-    LIT_INSTALL_GUI_PATH="${CMAKE_INSTALL_FULL_BINDIR}/lit-gui"
-    LIT_INSTALL_ICON_PATH="${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/512x512/apps/${LIT_APP_ID}.png"
-    LIT_SOURCE_ICON_PATH="${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/hicolor/512x512/apps/${LIT_APP_ID}.png")
-  lit_apply_warnings(lit-gui)
-  install(TARGETS lit-gui RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-  set(LIT_GUI_TARGET_BUILT ON)
+  target_link_libraries(oit-gui PRIVATE oit_core imgui_vendor)
+  target_compile_definitions(oit-gui PRIVATE
+    OIT_INSTALL_GUI_PATH="${CMAKE_INSTALL_FULL_BINDIR}/oit-gui"
+    OIT_INSTALL_ICON_PATH="${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/512x512/apps/${OIT_APP_ID}.png"
+    OIT_SOURCE_ICON_PATH="${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/hicolor/512x512/apps/${OIT_APP_ID}.png")
+  oit_apply_warnings(oit-gui)
+  install(TARGETS oit-gui RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+  set(OIT_GUI_TARGET_BUILT ON)
 else()
-  message(STATUS "GUI build disabled or missing SDL3/Vulkan/Dear ImGui/ImPlot dependencies.")
+  message(STATUS "GUI build disabled, unsupported on this platform, or missing SDL3/Vulkan/Dear ImGui/ImPlot dependencies.")
 endif()
 
-option(LIT_BUILD_TESTS "Build unit tests" ON)
-if(LIT_BUILD_TESTS)
+option(OIT_BUILD_TESTS "Build unit tests" ON)
+if(OIT_BUILD_TESTS)
   enable_testing()
-  add_executable(lit-tests
+
+  set(OIT_TEST_SOURCES
     tests/unit/test_main.cpp
-    tests/unit/test_actions.cpp
-    tests/unit/test_bpf.cpp
     tests/unit/test_config.cpp
-    tests/unit/test_desktop_entries.cpp
-    tests/unit/test_procfs.cpp
-    tests/unit/test_severity.cpp
-    tests/unit/test_startup.cpp
-    tests/unit/test_systemd.cpp)
-  target_link_libraries(lit-tests PRIVATE lit_core)
-  lit_apply_warnings(lit-tests)
-  add_test(NAME lit-tests COMMAND lit-tests)
-  add_test(NAME lit-cli-help COMMAND litctl --help)
-  set_tests_properties(lit-cli-help PROPERTIES
+    tests/unit/test_severity.cpp)
+
+  if(OIT_PLATFORM_LINUX)
+    list(APPEND OIT_TEST_SOURCES
+      tests/unit/test_actions.cpp
+      tests/unit/test_bpf.cpp
+      tests/unit/test_desktop_entries.cpp
+      tests/unit/test_procfs.cpp
+      tests/unit/test_startup.cpp
+      tests/unit/test_systemd.cpp)
+  endif()
+
+  add_executable(oit-tests ${OIT_TEST_SOURCES})
+  target_link_libraries(oit-tests PRIVATE oit_core)
+  oit_apply_warnings(oit-tests)
+  add_test(NAME oit-tests COMMAND oit-tests)
+  add_test(NAME oit-cli-help COMMAND oitctl --help)
+  set_tests_properties(oit-cli-help PROPERTIES
     PASS_REGULAR_EXPRESSION "Usage:")
-  add_test(NAME lit-cli-json-smoke
-           COMMAND litctl --once --json --processes 3 --no-services
+  add_test(NAME oit-cli-json-smoke
+           COMMAND oitctl --once --json --processes 3 --no-services
                    --no-startup --no-connections)
-  set_tests_properties(lit-cli-json-smoke PROPERTIES
+  set_tests_properties(oit-cli-json-smoke PROPERTIES
     PASS_REGULAR_EXPRESSION "\"processes\"")
 endif()
 
-install(TARGETS litctl RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(TARGETS oitctl RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
-set(LIT_DESKTOP_FILE
-    "${CMAKE_CURRENT_BINARY_DIR}/${LIT_APP_ID}.desktop")
-set(LIT_POLICY_FILE
-    "${CMAKE_CURRENT_BINARY_DIR}/${LIT_APP_ID}.policy")
+if(OIT_PLATFORM_LINUX)
+  set(OIT_DESKTOP_FILE
+      "${CMAKE_CURRENT_BINARY_DIR}/${OIT_APP_ID}.desktop")
+  set(OIT_POLICY_FILE
+      "${CMAKE_CURRENT_BINARY_DIR}/${OIT_APP_ID}.policy")
 
-configure_file(
-  packaging/${LIT_APP_ID}.desktop.in
-  "${LIT_DESKTOP_FILE}"
-  @ONLY)
-configure_file(
-  packaging/${LIT_APP_ID}.policy.in
-  "${LIT_POLICY_FILE}"
-  @ONLY)
+  configure_file(
+    packaging/${OIT_APP_ID}.desktop.in
+    "${OIT_DESKTOP_FILE}"
+    @ONLY)
+  configure_file(
+    packaging/${OIT_APP_ID}.policy.in
+    "${OIT_POLICY_FILE}"
+    @ONLY)
 
-install(FILES "${LIT_DESKTOP_FILE}"
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
-install(FILES packaging/${LIT_APP_ID}.metainfo.xml
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo")
-install(DIRECTORY packaging/icons/hicolor/
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor"
-        FILES_MATCHING PATTERN "*.png")
-install(FILES "${LIT_POLICY_FILE}"
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/polkit-1/actions")
-install(FILES README.md docs/FEATURES.md
-        DESTINATION "${CMAKE_INSTALL_DOCDIR}")
+  install(FILES "${OIT_DESKTOP_FILE}"
+          DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+  install(FILES packaging/${OIT_APP_ID}.metainfo.xml
+          DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo")
+  install(DIRECTORY packaging/icons/hicolor/
+          DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor"
+          FILES_MATCHING PATTERN "*.png")
+  install(FILES "${OIT_POLICY_FILE}"
+          DESTINATION "${CMAKE_INSTALL_DATADIR}/polkit-1/actions")
 
-if(LIT_BUILD_TESTS)
-  find_program(LIT_DESKTOP_FILE_VALIDATE desktop-file-validate)
-  if(LIT_DESKTOP_FILE_VALIDATE)
-    add_test(NAME lit-desktop-metadata
-             COMMAND "${LIT_DESKTOP_FILE_VALIDATE}"
-                     "${LIT_DESKTOP_FILE}")
-  endif()
+  if(OIT_BUILD_TESTS)
+    find_program(OIT_DESKTOP_FILE_VALIDATE desktop-file-validate)
+    if(OIT_DESKTOP_FILE_VALIDATE)
+      add_test(NAME oit-desktop-metadata
+               COMMAND "${OIT_DESKTOP_FILE_VALIDATE}"
+                       "${OIT_DESKTOP_FILE}")
+    endif()
 
-  find_program(LIT_XMLLINT xmllint)
-  if(LIT_XMLLINT)
-    add_test(NAME lit-package-xml
-             COMMAND "${LIT_XMLLINT}" --noout
-                     "${LIT_POLICY_FILE}"
-                     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/${LIT_APP_ID}.metainfo.xml")
-  endif()
+    find_program(OIT_XMLLINT xmllint)
+    if(OIT_XMLLINT)
+      add_test(NAME oit-package-xml
+               COMMAND "${OIT_XMLLINT}" --noout
+                       "${OIT_POLICY_FILE}"
+                       "${CMAKE_CURRENT_SOURCE_DIR}/packaging/${OIT_APP_ID}.metainfo.xml")
+    endif()
 
-  find_program(LIT_APPSTREAMCLI appstreamcli)
-  if(LIT_APPSTREAMCLI)
-    add_test(NAME lit-appstream-metadata
-             COMMAND "${LIT_APPSTREAMCLI}" validate --no-net
-                     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/${LIT_APP_ID}.metainfo.xml")
+    find_program(OIT_APPSTREAMCLI appstreamcli)
+    if(OIT_APPSTREAMCLI)
+      add_test(NAME oit-appstream-metadata
+               COMMAND "${OIT_APPSTREAMCLI}" validate --no-net
+                       "${CMAKE_CURRENT_SOURCE_DIR}/packaging/${OIT_APP_ID}.metainfo.xml")
+    endif()
   endif()
 endif()
 
-find_program(LIT_CLANG_FORMAT clang-format)
-if(LIT_CLANG_FORMAT)
-  set(LIT_FORMAT_SOURCES
+install(FILES README.md docs/FEATURES.md
+        DESTINATION "${CMAKE_INSTALL_DOCDIR}")
+
+find_program(OIT_CLANG_FORMAT clang-format)
+if(OIT_CLANG_FORMAT)
+  set(OIT_FORMAT_SOURCES
     src/app/App.cpp
     src/app/App.hpp
     src/app/Command.cpp
@@ -304,8 +347,6 @@ if(LIT_CLANG_FORMAT)
     src/bpf/net_io.bpf.c
     src/bpf/proc_events.bpf.c
     src/core/RingBuffer.hpp
-    src/core/Sampler.cpp
-    src/core/Sampler.hpp
     src/core/Severity.cpp
     src/core/Severity.hpp
     src/gui/GuiApp.cpp
@@ -326,7 +367,11 @@ if(LIT_CLANG_FORMAT)
     src/platform/linux/DesktopEntries.hpp
     src/platform/linux/Gpu.cpp
     src/platform/linux/Gpu.hpp
+    src/platform/linux/LinuxBackend.cpp
+    src/platform/linux/LinuxBackend.hpp
     src/platform/linux/LinuxHelpers.hpp
+    src/platform/linux/LinuxSampler.cpp
+    src/platform/linux/LinuxSampler.hpp
     src/platform/linux/Netlink.cpp
     src/platform/linux/Netlink.hpp
     src/platform/linux/Procfs.cpp
@@ -339,6 +384,12 @@ if(LIT_CLANG_FORMAT)
     src/platform/linux/Sysfs.hpp
     src/platform/linux/Systemd.cpp
     src/platform/linux/Systemd.hpp
+    src/platform/macos/MacBackend.cpp
+    src/platform/macos/MacBackend.hpp
+    src/target/TargetBackend.cpp
+    src/target/TargetBackend.hpp
+    src/target/TargetFactory.cpp
+    src/target/TargetFactory.hpp
     src/ui/Icons.hpp
     src/ui/Tables.hpp
     src/ui/Theme.cpp
@@ -358,21 +409,21 @@ if(LIT_CLANG_FORMAT)
     tests/unit/test_systemd.cpp)
 
   add_custom_target(format
-    COMMAND "${LIT_CLANG_FORMAT}" -i ${LIT_FORMAT_SOURCES}
+    COMMAND "${OIT_CLANG_FORMAT}" -i ${OIT_FORMAT_SOURCES}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    COMMENT "Formatting LIT C and C++ sources")
+    COMMENT "Formatting OIT C and C++ sources")
 
   add_custom_target(format-check
-    COMMAND "${LIT_CLANG_FORMAT}" --dry-run --Werror ${LIT_FORMAT_SOURCES}
+    COMMAND "${OIT_CLANG_FORMAT}" --dry-run --Werror ${OIT_FORMAT_SOURCES}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    COMMENT "Checking LIT C and C++ formatting")
+    COMMENT "Checking OIT C and C++ formatting")
 endif()
 
-set(CPACK_PACKAGE_NAME "lit")
-set(CPACK_PACKAGE_VENDOR "LIT")
+set(CPACK_PACKAGE_NAME "oit")
+set(CPACK_PACKAGE_VENDOR "OIT")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PROJECT_DESCRIPTION}")
-set(CPACK_PACKAGE_HOMEPAGE_URL "${LIT_HOMEPAGE_URL}")
+set(CPACK_PACKAGE_HOMEPAGE_URL "${OIT_HOMEPAGE_URL}")
 set(CPACK_PACKAGE_CONTACT "Alexsander Soares")
 set(CPACK_GENERATOR "TGZ")
 

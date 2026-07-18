@@ -15,7 +15,7 @@ namespace
 
 std::filesystem::path temp_proc_dir()
 {
-    return std::filesystem::temp_directory_path() / ("lit-procfs-test-" + std::to_string(::getpid()));
+    return std::filesystem::temp_directory_path() / ("oit-procfs-test-" + std::to_string(::getpid()));
 }
 
 void write_file(std::filesystem::path const& path, std::string const& content)

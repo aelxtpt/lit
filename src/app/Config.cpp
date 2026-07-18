@@ -53,13 +53,13 @@ std::filesystem::path ConfigStore::default_config_path()
 {
     if (char const* xdg = std::getenv("XDG_CONFIG_HOME"))
     {
-        return std::filesystem::path(xdg) / "lit" / "config.toml";
+        return std::filesystem::path(xdg) / "oit" / "config.toml";
     }
     if (char const* home = std::getenv("HOME"))
     {
-        return std::filesystem::path(home) / ".config" / "lit" / "config.toml";
+        return std::filesystem::path(home) / ".config" / "oit" / "config.toml";
     }
-    return std::filesystem::path("lit.toml");
+    return std::filesystem::path("oit.toml");
 }
 
 AppConfig ConfigStore::load() const

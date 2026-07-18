@@ -78,7 +78,7 @@ private:
     std::unordered_map<Pid, PreviousCounters> previous_counters_;
     std::mutex events_mutex_;
     std::vector<ProcessEvent> pending_events_;
-#ifdef LIT_HAVE_BPF_SKELETONS
+#ifdef OIT_HAVE_BPF_SKELETONS
     proc_events_bpf* proc_events_ = nullptr;
     net_io_bpf* net_io_ = nullptr;
     disk_io_bpf* disk_io_ = nullptr;

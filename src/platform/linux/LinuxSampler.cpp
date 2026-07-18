@@ -1,4 +1,4 @@
-#include "core/Sampler.hpp"
+#include "platform/linux/LinuxSampler.hpp"
 
 #include "core/Severity.hpp"
 
@@ -42,12 +42,12 @@ uint64_t sector_bytes_per_second(uint64_t current, uint64_t previous, std::chron
 
 } // namespace
 
-Sampler::Sampler()
+LinuxSampler::LinuxSampler()
 {
     (void)bpf_.load();
 }
 
-SystemSnapshot Sampler::sample()
+SystemSnapshot LinuxSampler::sample()
 {
     auto const now = std::chrono::steady_clock::now();
     SystemSnapshot snapshot;
@@ -94,8 +94,8 @@ SystemSnapshot Sampler::sample()
     return snapshot;
 }
 
-std::vector<ProcessRow> Sampler::sample_processes(PerformanceSnapshot const& performance,
-                                                  std::chrono::steady_clock::time_point now)
+std::vector<ProcessRow> LinuxSampler::sample_processes(PerformanceSnapshot const& performance,
+                                                       std::chrono::steady_clock::time_point now)
 {
     auto const processes = procfs_.list_processes();
     auto const total_cpu = procfs_.read_total_cpu_ticks();
@@ -173,7 +173,7 @@ std::vector<ProcessRow> Sampler::sample_processes(PerformanceSnapshot const& per
     return rows;
 }
 
-void Sampler::assign_cpu_usage(PerformanceSnapshot& performance)
+void LinuxSampler::assign_cpu_usage(PerformanceSnapshot& performance)
 {
     for (auto& cpu : performance.cpus)
     {
@@ -198,7 +198,7 @@ void Sampler::assign_cpu_usage(PerformanceSnapshot& performance)
     }
 }
 
-void Sampler::assign_disk_rates(PerformanceSnapshot& performance, std::chrono::steady_clock::time_point now)
+void LinuxSampler::assign_disk_rates(PerformanceSnapshot& performance, std::chrono::steady_clock::time_point now)
 {
     auto const elapsed = previous_at_.time_since_epoch().count() == 0
                                  ? std::chrono::duration<double>(0.0)

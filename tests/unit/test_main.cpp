@@ -15,13 +15,15 @@ void systemd_tests(std::vector<Case>& cases);
 int main()
 {
     std::vector<lt::test::Case> cases;
+    lt::test::config_tests(cases);
+    lt::test::severity_tests(cases);
+#if defined(OIT_PLATFORM_LINUX)
     lt::test::actions_tests(cases);
     lt::test::bpf_tests(cases);
-    lt::test::config_tests(cases);
     lt::test::desktop_entries_tests(cases);
     lt::test::procfs_tests(cases);
-    lt::test::severity_tests(cases);
     lt::test::startup_tests(cases);
     lt::test::systemd_tests(cases);
+#endif
     return lt::test::run(cases);
 }

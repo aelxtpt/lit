@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=OIT
+GenericName=OS Internals Toolkit
+Comment=Inspect and manage OS processes, services, startup items, connections, and disks
+Exec=oit-gui
+Icon=@OIT_APP_ID@
+Terminal=false
+Categories=System;Monitor;
+Keywords=os;linux;macos;internals;task;process;services;startup;network;disk;monitor;
+StartupNotify=true

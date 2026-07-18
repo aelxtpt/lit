@@ -2,8 +2,10 @@
 
 #include "app/Command.hpp"
 #include "app/Config.hpp"
-#include "core/Sampler.hpp"
+#include "target/TargetBackend.hpp"
 #include "ui/UiRoot.hpp"
+
+#include <memory>
 
 namespace lt
 {
@@ -17,7 +19,7 @@ public:
 private:
     CommandLineOptions options_;
     AppConfig config_;
-    Sampler sampler_;
+    std::unique_ptr<TargetBackend> target_;
     UiRoot ui_;
 };
 

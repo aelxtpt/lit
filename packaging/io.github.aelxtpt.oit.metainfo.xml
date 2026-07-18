@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.aelxtpt.lit</id>
-  <name>LIT</name>
-  <summary>Linux Internals Toolkit</summary>
+  <id>io.github.aelxtpt.oit</id>
+  <name>OIT</name>
+  <summary>OS Internals Toolkit</summary>
   <developer id="io.github.aelxtpt">
     <name>Alexsander Soares</name>
   </developer>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <url type="homepage">https://github.com/aelxtpt/lit</url>
+  <url type="homepage">https://github.com/aelxtpt/oit</url>
   <description>
     <p>
-      LIT is a GPU-rendered Linux internals toolkit for inspecting processes,
-      system performance, systemd units, startup entries, network connections,
+      OIT is a GPU-rendered OS internals toolkit for inspecting processes,
+      system performance, service units, startup entries, network connections,
       events, and disk usage.
     </p>
   </description>
-  <launchable type="desktop-id">io.github.aelxtpt.lit.desktop</launchable>
+  <launchable type="desktop-id">io.github.aelxtpt.oit.desktop</launchable>
   <categories>
     <category>System</category>
     <category>Monitor</category>
   </categories>
   <provides>
-    <binary>lit-gui</binary>
-    <binary>litctl</binary>
+    <binary>oit-gui</binary>
+    <binary>oitctl</binary>
   </provides>
   <content_rating type="oars-1.1" />
 </component>
