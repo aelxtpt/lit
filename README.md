@@ -13,8 +13,9 @@ GUI target is available.
 - macOS: local backend foundation with processes, process details, process
   signals, priority changes, performance, launchd inventory and safe
   start/stop/restart/enable/disable actions, startup plist inventory and
-  launchd enable/disable actions, mounts, network interfaces, and socket
-  inventory, plus filesystem sync for disk actions. Linux-only
+  launchd enable/disable actions, validated plist editing for editable startup
+  entries, mounts, network interfaces, and socket inventory, plus filesystem
+  sync for disk actions. Linux-only
   concepts such as cgroup freezer, Linux eBPF collectors, and Linux-style CPU
   affinity are reported as unsupported capabilities.
 

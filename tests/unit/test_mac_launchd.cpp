@@ -1,13 +1,89 @@
 #include "Test.hpp"
 #include "platform/macos/MacLaunchd.hpp"
 
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <optional>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 namespace lt::test
 {
 namespace
 {
+
+class ScopedHome
+{
+public:
+    explicit ScopedHome(std::filesystem::path const& path)
+    {
+        if (char const* value = std::getenv("HOME"))
+        {
+            previous_ = value;
+        }
+        setenv("HOME", path.c_str(), 1);
+    }
+
+    ~ScopedHome()
+    {
+        if (previous_)
+        {
+            setenv("HOME", previous_->c_str(), 1);
+        }
+        else
+        {
+            unsetenv("HOME");
+        }
+    }
+
+private:
+    std::optional<std::string> previous_;
+};
+
+std::filesystem::path temp_launchd_dir()
+{
+    return std::filesystem::temp_directory_path() / ("oit-mac-launchd-test-" + std::to_string(::getpid()));
+}
+
+void write_file(std::filesystem::path const& path, std::string const& content)
+{
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out << content;
+}
+
+std::string read_file(std::filesystem::path const& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+std::string launchd_plist(std::string const& label, std::string const& argument)
+{
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+           "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" "
+           "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+           "<plist version=\"1.0\">\n"
+           "<dict>\n"
+           "  <key>Label</key>\n"
+           "  <string>" +
+           label +
+           "</string>\n"
+           "  <key>ProgramArguments</key>\n"
+           "  <array>\n"
+           "    <string>/bin/echo</string>\n"
+           "    <string>" +
+           argument +
+           "</string>\n"
+           "  </array>\n"
+           "  <key>RunAtLoad</key>\n"
+           "  <true/>\n"
+           "</dict>\n"
+           "</plist>";
+}
 
 void validates_launchd_labels()
 {
@@ -142,9 +218,76 @@ void rejects_unsafe_startup_paths()
     auto const save = build_launchd_startup_command(
             TargetStartupActionRequest{TargetStartupAction::save, "/Library/LaunchAgents/com.example.agent.plist", ""},
             error);
-    require(!save.has_value(), "plist save should remain unsupported");
-    require(error == "macOS launchd plist editing is not implemented safely yet",
-            "plist save rejection message mismatch");
+    require(!save.has_value(), "plist save should not produce a launchctl command");
+    require(error == "macOS launchd plist save is handled without launchctl", "plist save command message mismatch");
+}
+
+void guards_editable_plist_paths()
+{
+    auto const dir = temp_launchd_dir();
+    std::filesystem::remove_all(dir);
+    auto const home = dir / "home";
+    ScopedHome scoped_home(home);
+
+    auto const allowed = home / "Library" / "LaunchAgents" / "com.example.agent.plist";
+    write_file(allowed, launchd_plist("com.example.agent", "old"));
+    require(is_editable_launchd_plist_path(allowed), "user LaunchAgent plist should be editable");
+
+    auto const outside = dir / "LaunchAgents" / "com.example.agent.plist";
+    write_file(outside, launchd_plist("com.example.agent", "old"));
+    require(!is_editable_launchd_plist_path(outside), "plist outside launchd roots should be rejected");
+
+    std::filesystem::remove_all(dir);
+}
+
+void saves_valid_launchd_plist_content()
+{
+    auto const dir = temp_launchd_dir();
+    std::filesystem::remove_all(dir);
+    auto const home = dir / "home";
+    ScopedHome scoped_home(home);
+
+    auto const path = home / "Library" / "LaunchAgents" / "com.example.agent.plist";
+    write_file(path, launchd_plist("com.example.agent", "old"));
+
+    auto const result = run_launchd_startup_action(TargetStartupActionRequest{
+            TargetStartupAction::save,
+            path.string(),
+            launchd_plist("com.example.agent", "new")});
+    require(result.ok, "valid launchd plist should be saved: " + result.message);
+    auto const saved = read_file(path);
+    require(saved.find("<string>new</string>") != std::string::npos, "saved plist content mismatch");
+    require(saved.ends_with('\n'), "saved plist should end with newline");
+
+    std::filesystem::remove_all(dir);
+}
+
+void rejects_invalid_launchd_plist_content()
+{
+    auto const dir = temp_launchd_dir();
+    std::filesystem::remove_all(dir);
+    auto const home = dir / "home";
+    ScopedHome scoped_home(home);
+
+    auto const path = home / "Library" / "LaunchAgents" / "com.example.agent.plist";
+    auto const original = launchd_plist("com.example.agent", "old");
+    write_file(path, original);
+
+    auto const malformed =
+            run_launchd_startup_action(TargetStartupActionRequest{TargetStartupAction::save, path.string(), "<plist>"});
+    require(!malformed.ok, "malformed plist should be rejected");
+    require(malformed.message.find("invalid launchd plist content") != std::string::npos,
+            "malformed plist rejection message mismatch");
+    require(read_file(path) == original, "malformed save should not overwrite existing plist");
+
+    auto const wrong_label = run_launchd_startup_action(TargetStartupActionRequest{
+            TargetStartupAction::save, path.string(), launchd_plist("com.example.other", "new")});
+    require(!wrong_label.ok, "wrong plist Label should be rejected");
+    require(wrong_label.message == "launchd plist Label must match file name com.example.agent",
+            "wrong label rejection message mismatch");
+    require(read_file(path) == original, "wrong-label save should not overwrite existing plist");
+
+    std::filesystem::remove_all(dir);
 }
 
 } // namespace
@@ -159,6 +302,9 @@ void mac_launchd_tests(std::vector<Case>& cases)
     cases.push_back({"mac launchd rejects unsupported service semantics", rejects_unsupported_service_semantics});
     cases.push_back({"mac launchd builds startup commands from plist paths", builds_startup_commands_from_plist_paths});
     cases.push_back({"mac launchd rejects unsafe startup paths", rejects_unsafe_startup_paths});
+    cases.push_back({"mac launchd guards editable plist paths", guards_editable_plist_paths});
+    cases.push_back({"mac launchd saves valid plist content", saves_valid_launchd_plist_content});
+    cases.push_back({"mac launchd rejects invalid plist content", rejects_invalid_launchd_plist_content});
 }
 
 } // namespace lt::test

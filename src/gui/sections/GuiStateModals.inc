@@ -74,15 +74,15 @@ void GuiState::draw_startup_edit_modal()
 {
     if (open_startup_edit_popup_)
     {
-        ImGui::OpenPopup("Edit desktop entry");
+        ImGui::OpenPopup("Edit startup entry");
         open_startup_edit_popup_ = false;
     }
 
-    if (ImGui::BeginPopupModal("Edit desktop entry", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (ImGui::BeginPopupModal("Edit startup entry", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         if (requested_startup_edit_path_.empty())
         {
-            ImGui::TextDisabled("Selected desktop entry is no longer available.");
+            ImGui::TextDisabled("Selected startup entry is no longer available.");
             if (ImGui::Button("Close", ImVec2(120.0F, 0.0F)))
             {
                 ImGui::CloseCurrentPopup();
@@ -93,7 +93,7 @@ void GuiState::draw_startup_edit_modal()
 
         ImGui::TextWrapped("%s", requested_startup_edit_path_.c_str());
         ImGui::Separator();
-        ImGui::InputTextMultiline("##desktop-entry-content",
+        ImGui::InputTextMultiline("##startup-entry-content",
                                   &requested_startup_edit_text_,
                                   ImVec2(780.0F, 420.0F),
                                   ImGuiInputTextFlags_AllowTabInput);

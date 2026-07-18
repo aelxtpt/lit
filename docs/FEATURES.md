@@ -56,13 +56,12 @@
 - launchd user service inventory through `launchctl list`, with safe
   start/stop/restart/reload/enable/disable actions through `launchctl`.
 - Startup inventory from system and user LaunchAgent/LaunchDaemon plist
-  directories, with launchd enable/disable actions for plist labels.
+  directories, with launchd enable/disable actions for plist labels and
+  validated plist editing for editable startup entries.
 - Socket inventory with process ownership through `libproc` fd inspection.
 
 ## Known Parity Gaps
 
-- macOS startup plist editing needs proper plist parsing/writing before being
-  exposed as an action.
 - SSH remote Linux targets are snapshot-monitoring targets today; process
   details, service details, and administrative actions still require a local
   backend on the target host.
