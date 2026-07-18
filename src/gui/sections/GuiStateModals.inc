@@ -661,11 +661,10 @@ void GuiState::draw_process_properties_modal()
                     ImGui::TableSetColumnIndex(5);
                     ImGui::Text("%lu", static_cast<unsigned long>(socket.inode));
                     ImGui::TableSetColumnIndex(6);
-                    auto const socket_id = std::to_string(socket.inode);
-                    ImGui::PushID(socket_id.c_str());
+                    ImGui::PushID(socket_ptr);
                     if (ImGui::Button("Focus"))
                     {
-                        selected_connection_inode_ = socket.inode;
+                        selected_connection_key_ = connection_selection_key(socket);
                         active_tab_ = ActiveTab::connections;
                         show_process_properties_ = false;
                     }

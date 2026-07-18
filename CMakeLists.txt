@@ -349,6 +349,7 @@ if(OIT_BUILD_TESTS)
     tests/unit/test_main.cpp
     tests/unit/test_command.cpp
     tests/unit/test_config.cpp
+    tests/unit/test_gui_connection_selection.cpp
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
     tests/unit/test_gui_privileges.cpp
@@ -478,6 +479,7 @@ if(OIT_CLANG_FORMAT)
     src/gui/GuiActionWorkers.hpp
     src/gui/GuiApp.cpp
     src/gui/GuiApp.hpp
+    src/gui/GuiConnectionSelection.hpp
     src/gui/GuiDiskUsage.cpp
     src/gui/GuiDiskUsage.hpp
     src/gui/GuiHostnameResolver.cpp
@@ -568,6 +570,7 @@ if(OIT_CLANG_FORMAT)
     tests/unit/test_bpf.cpp
     tests/unit/test_config.cpp
     tests/unit/test_desktop_entries.cpp
+    tests/unit/test_gui_connection_selection.cpp
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
     tests/unit/test_gui_privileges.cpp

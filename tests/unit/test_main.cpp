@@ -7,6 +7,7 @@ void bpf_tests(std::vector<Case>& cases);
 void command_tests(std::vector<Case>& cases);
 void config_tests(std::vector<Case>& cases);
 void desktop_entries_tests(std::vector<Case>& cases);
+void gui_connection_selection_tests(std::vector<Case>& cases);
 void gui_disk_usage_tests(std::vector<Case>& cases);
 void gui_hostname_resolver_tests(std::vector<Case>& cases);
 void gui_privilege_tests(std::vector<Case>& cases);
@@ -32,6 +33,7 @@ int main()
     std::vector<lt::test::Case> cases;
     lt::test::command_tests(cases);
     lt::test::config_tests(cases);
+    lt::test::gui_connection_selection_tests(cases);
     lt::test::gui_disk_usage_tests(cases);
     lt::test::gui_hostname_resolver_tests(cases);
     lt::test::gui_privilege_tests(cases);

@@ -93,7 +93,11 @@ void GuiState::draw_selected_service_panel(ImVec2 size)
         service_details_worker_.request(*selected_service_, selected_service_scope_);
     }
     ImGui::SameLine();
-    ImGui::BeginDisabled(service_override_worker_.status().running);
+    auto const selected_unit = std::find_if(snapshot_.services.begin(), snapshot_.services.end(), [this](auto const& unit) {
+        return unit.name == *selected_service_ && unit.scope == selected_service_scope_;
+    });
+    bool const supports_override = selected_unit != snapshot_.services.end() && selected_unit->kind != "launchd";
+    ImGui::BeginDisabled(service_override_worker_.status().running || !supports_override);
     if (ImGui::Button("Create Override"))
     {
         open_service_override_modal();
@@ -107,7 +111,7 @@ void GuiState::draw_selected_service_panel(ImVec2 size)
     if (!details_match)
     {
         ImGui::TextDisabled("Waiting for unit details.");
-        ImGui::EndChild();
+        ui::end_panel();
         return;
     }
 

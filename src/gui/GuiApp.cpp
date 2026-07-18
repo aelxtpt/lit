@@ -5,6 +5,7 @@
 #include "core/Process.hpp"
 #include "core/Text.hpp"
 #include "gui/GuiActionWorkers.hpp"
+#include "gui/GuiConnectionSelection.hpp"
 #include "gui/GuiDiskUsage.hpp"
 #include "gui/GuiHostnameResolver.hpp"
 #include "gui/GuiPrivileges.hpp"
@@ -1837,7 +1838,7 @@ private:
     ConnectionQuickFilter connection_quick_filter_ = ConnectionQuickFilter::all;
     ConnectionViewMode connection_view_mode_ = ConnectionViewMode::table;
     bool resolve_hostnames_ = false;
-    uint64_t selected_connection_inode_ = 0;
+    std::optional<ConnectionSelectionKey> selected_connection_key_;
     std::string selected_disk_;
     std::string selected_mount_path_;
     std::optional<ProcessAction> pending_action_;
@@ -2295,13 +2296,13 @@ MountSample const* GuiState::selected_mount() const
 
 SocketInfo const* GuiState::selected_connection() const
 {
-    if (selected_connection_inode_ == 0)
+    if (!selected_connection_key_)
     {
         return nullptr;
     }
     for (auto const& socket : snapshot_.connections)
     {
-        if (socket.inode == selected_connection_inode_)
+        if (connection_selection_key(socket) == *selected_connection_key_)
         {
             return &socket;
         }

@@ -80,10 +80,11 @@ void GuiState::draw_connection_list(std::vector<SocketInfo const*>& visible_sock
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
                 ImGui::PushID(&socket);
-                bool const selected = selected_connection_inode_ == socket.inode;
+                auto const key = connection_selection_key(socket);
+                bool const selected = selected_connection_key_ && *selected_connection_key_ == key;
                 if (ImGui::Selectable(socket.protocol.c_str(), selected, ImGuiSelectableFlags_SpanAllColumns))
                 {
-                    selected_connection_inode_ = socket.inode;
+                    selected_connection_key_ = key;
                 }
                 ImGui::PopID();
                 ImGui::TableSetColumnIndex(1);
@@ -232,11 +233,12 @@ void GuiState::draw_connection_groups(std::vector<SocketInfo const*> const& visi
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::PushID(socket);
-            bool const selected = selected_connection_inode_ == socket->inode;
+            auto const key = connection_selection_key(*socket);
+            bool const selected = selected_connection_key_ && *selected_connection_key_ == key;
             auto const item_label = "inode " + std::to_string(socket->inode);
             if (ImGui::Selectable(item_label.c_str(), selected, ImGuiSelectableFlags_SpanAllColumns))
             {
-                selected_connection_inode_ = socket->inode;
+                selected_connection_key_ = key;
             }
             ImGui::PopID();
             ImGui::TableSetColumnIndex(1);
@@ -318,11 +320,12 @@ void GuiState::draw_listening_ports(std::vector<SocketInfo const*> const& visibl
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::PushID(&socket);
-            bool const selected = selected_connection_inode_ == socket.inode;
+            auto const key = connection_selection_key(socket);
+            bool const selected = selected_connection_key_ && *selected_connection_key_ == key;
             if (ImGui::Selectable(
                         std::to_string(socket.local_port).c_str(), selected, ImGuiSelectableFlags_SpanAllColumns))
             {
-                selected_connection_inode_ = socket.inode;
+                selected_connection_key_ = key;
             }
             ImGui::PopID();
             ImGui::TableSetColumnIndex(1);
@@ -481,9 +484,9 @@ void GuiState::draw_selected_connection_panel(ImVec2 size)
 
 void GuiState::draw_connections()
 {
-    if (selected_connection_inode_ != 0 && selected_connection() == nullptr)
+    if (selected_connection_key_ && selected_connection() == nullptr)
     {
-        selected_connection_inode_ = 0;
+        selected_connection_key_.reset();
     }
 
     ImGui::SetNextItemWidth(320.0F);
@@ -863,4 +866,3 @@ void GuiState::draw_settings()
         }
     }
 }
-
