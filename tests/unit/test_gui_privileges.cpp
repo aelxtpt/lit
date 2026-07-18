@@ -35,6 +35,8 @@ void builds_native_elevation_command()
     require(command.argv[1] == "-e", "macOS elevation should pass an inline AppleScript");
     require(command.argv[2].find("with administrator privileges") != std::string::npos,
             "macOS elevation should request administrator privileges");
+    require(command.argv[2].find("OIT_MACOS_ELEVATED_GUI=1") != std::string::npos,
+            "macOS elevation should mark the privileged GUI as a Dock accessory");
     require(command.argv[2].find("quoted form") != std::string::npos,
             "macOS elevation should shell-quote the executable path");
     require(command.argv[3] == "--", "macOS elevation should terminate osascript options");

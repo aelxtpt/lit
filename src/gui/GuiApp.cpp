@@ -2569,6 +2569,9 @@ int GuiState::run()
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
+#if defined(OIT_PLATFORM_MACOS)
+    configure_macos_application();
+#endif
 
     float const ui_scale = ui_scale_from_env(ui_scale_);
 

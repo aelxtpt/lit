@@ -1,6 +1,9 @@
 #include "gui/GuiPrivileges.hpp"
 
 #include "core/Process.hpp"
+#if defined(OIT_PLATFORM_MACOS)
+    #include "platform/macos/MacApplication.hpp"
+#endif
 
 #include <cerrno>
 #include <cstdio>
@@ -61,7 +64,7 @@ GuiElevationCommand build_gui_elevation_command(std::filesystem::path const& gui
 #if defined(OIT_PLATFORM_MACOS)
     constexpr std::string_view script = R"APPLESCRIPT(
 on run argv
-    set commandText to quoted form of (item 1 of argv)
+    set commandText to "/usr/bin/env OIT_MACOS_ELEVATED_GUI=1 " & quoted form of (item 1 of argv)
     repeat with argumentText in rest of argv
         set commandText to commandText & " " & quoted form of (contents of argumentText)
     end repeat
@@ -114,7 +117,20 @@ int relaunch_gui_as_administrator()
     }
 
     auto argv = mutable_argv(command.argv);
+#if defined(OIT_PLATFORM_MACOS)
+    pid_t const child = fork();
+    if (child > 0)
+    {
+        return wait_for_macos_elevated_gui(child);
+    }
+    if (child == 0)
+    {
+        execv(command.argv.front().c_str(), argv.data());
+        _exit(127);
+    }
+#else
     execv(command.argv.front().c_str(), argv.data());
+#endif
     std::fprintf(stderr,
                  "OIT: administrator relaunch failed: %s\n",
                  std::strerror(errno));

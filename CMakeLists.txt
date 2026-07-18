@@ -372,6 +372,7 @@ if(OIT_BUILD_TESTS)
 
   if(OIT_PLATFORM_MACOS)
     list(APPEND OIT_TEST_SOURCES
+      src/platform/macos/MacApplication.mm
       tests/unit/test_mac_disk_actions.cpp
       tests/unit/test_mac_disk.cpp
       tests/unit/test_mac_gpu.cpp
@@ -382,6 +383,9 @@ if(OIT_BUILD_TESTS)
 
   add_executable(oit-tests ${OIT_TEST_SOURCES})
   target_link_libraries(oit-tests PRIVATE oit_core)
+  if(OIT_PLATFORM_MACOS)
+    target_link_libraries(oit-tests PRIVATE "-framework AppKit")
+  endif()
   oit_apply_warnings(oit-tests)
   add_test(NAME oit-tests COMMAND oit-tests)
   add_test(NAME oit-cli-help COMMAND oitctl --help)
