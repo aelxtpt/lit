@@ -1,16 +1,17 @@
 #include "gui/GuiApp.hpp"
 
 #include "app/Config.hpp"
+#include "core/FileIO.hpp"
+#include "core/Text.hpp"
 #include "gui/GuiActionWorkers.hpp"
-#include "gui/UiKit.hpp"
 #include "gui/GuiWorkers.hpp"
+#include "gui/UiKit.hpp"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_vulkan.h"
 #include "imgui_stdlib.h"
 #include "implot.h"
 #include "model/Snapshot.hpp"
-#include "platform/linux/LinuxHelpers.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -1015,7 +1016,7 @@ struct PortFilter
 PortFilter parse_port_filter(std::string_view input)
 {
     PortFilter filter;
-    auto const text = linux_helpers::trim(std::string(input));
+    auto const text = text::trim(std::string(input));
     if (text.empty())
     {
         return filter;
@@ -1026,7 +1027,7 @@ PortFilter parse_port_filter(std::string_view input)
     {
         auto const comma = text.find(',', start);
         auto const token =
-                linux_helpers::trim(text.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
+                text::trim(text.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
         if (token.empty())
         {
             filter.valid = false;
@@ -1035,7 +1036,7 @@ PortFilter parse_port_filter(std::string_view input)
 
         auto const dash = token.find('-');
         auto const parse_port = [](std::string_view value) -> std::optional<uint16_t> {
-            auto const parsed = linux_helpers::parse_u64(value);
+            auto const parsed = text::parse_u64(value);
             if (!parsed || *parsed > 65535)
             {
                 return std::nullopt;
@@ -3000,7 +3001,7 @@ void GuiState::open_startup_edit_modal()
     {
         return;
     }
-    auto const text = linux_helpers::read_text_file(entry->path);
+    auto const text = file_io::read_text_file(entry->path);
     if (!text)
     {
         last_startup_action_ = {false, "desktop entry not found: " + entry->path};
@@ -3139,7 +3140,7 @@ void GuiState::draw_startup_edit_modal()
 
         auto const status = startup_action_worker_.status();
         bool const busy = status.running;
-        ImGui::BeginDisabled(busy || linux_helpers::trim(requested_startup_edit_text_).empty());
+        ImGui::BeginDisabled(busy || text::trim(requested_startup_edit_text_).empty());
         if (ImGui::Button("Save File", ImVec2(140.0F, 0.0F)))
         {
             startup_action_worker_.request(StartupActionRequest{
@@ -3193,7 +3194,7 @@ void GuiState::draw_service_override_modal()
 
         auto const override_status = service_override_worker_.status();
         bool const busy = override_status.running;
-        ImGui::BeginDisabled(busy || linux_helpers::trim(requested_override_text_).empty());
+        ImGui::BeginDisabled(busy || text::trim(requested_override_text_).empty());
         if (ImGui::Button("Save Override", ImVec2(140.0F, 0.0F)))
         {
             service_override_worker_.request(
@@ -5729,7 +5730,7 @@ void GuiState::draw_selected_service_panel(ImVec2 size)
             }
             else
             {
-                for (auto const& path : linux_helpers::split_ws(details.drop_in_paths))
+                for (auto const& path : text::split_ws(details.drop_in_paths))
                 {
                     ImGui::BulletText("%s", path.c_str());
                     if (ImGui::IsItemClicked(ImGuiMouseButton_Right))

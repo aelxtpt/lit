@@ -352,6 +352,8 @@ if(OIT_CLANG_FORMAT)
     src/core/RingBuffer.hpp
     src/core/Severity.cpp
     src/core/Severity.hpp
+    src/core/FileIO.hpp
+    src/core/Text.hpp
     src/gui/GuiActionWorkers.cpp
     src/gui/GuiActionWorkers.hpp
     src/gui/GuiApp.cpp
