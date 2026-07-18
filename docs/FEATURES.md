@@ -13,10 +13,10 @@
 - Capability model for platform-specific features that do not have equivalent
   semantics on every OS.
 - SSH Linux target backend that samples a remote `oitctl` through OIT's internal
-  snapshot wire protocol, renders the remote telemetry locally, exposes basic
-  remote process and service details from snapshot data, and transports remote
-  process, service, startup, disk, and systemd override actions through an
-  internal action command.
+  snapshot wire protocol, renders the remote telemetry locally, transports deep
+  remote process details through a dedicated process-details wire protocol, and
+  transports remote process, service, startup, disk, and systemd override
+  actions through internal commands.
 
 ## Linux Backend
 
@@ -72,10 +72,10 @@
 
 ## Known Parity Gaps
 
-- SSH remote Linux targets support structured snapshot monitoring, basic
-  process and service details, process/service/startup/disk actions, systemd
-  service override writes, and startup-entry saves. Deep process details still
-  need dedicated remote protocols.
+- SSH remote Linux targets support structured snapshot monitoring, deep process
+  details, basic service details, process/service/startup/disk actions, systemd
+  service override writes, and startup-entry saves. Service journal detail still
+  uses snapshot-derived context rather than a dedicated remote journal protocol.
 - Linux eBPF, Linux cgroup freezer, Linux-style CPU affinity, fstrim, and
   drop-caches have no direct macOS equivalent and remain capability-gated or
   return explicit unsupported results.

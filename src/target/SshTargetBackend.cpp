@@ -1,5 +1,6 @@
 #include "target/SshTargetBackend.hpp"
 
+#include "model/ProcessDetailsWire.hpp"
 #include "model/SnapshotWire.hpp"
 #include "target/TargetActionProtocol.hpp"
 
@@ -265,6 +266,15 @@ std::vector<std::string> build_ssh_snapshot_argv(std::string const& ssh_target,
     return ssh_argv(ssh_target, remote_args);
 }
 
+std::vector<std::string>
+build_ssh_process_details_argv(std::string const& ssh_target,
+                               std::string const& remote_oitctl,
+                               Pid pid)
+{
+    return ssh_argv(ssh_target,
+                    {remote_oitctl, std::string(process_details_wire_flag), "--pid", std::to_string(pid)});
+}
+
 SshTargetBackend::SshTargetBackend(std::string ssh_target, std::string remote_oitctl, SshCommandRunner runner)
     : ssh_target_(std::move(ssh_target))
     , remote_oitctl_(std::move(remote_oitctl))
@@ -313,6 +323,18 @@ SystemSnapshot SshTargetBackend::sample(SampleOptions const& options)
 }
 
 ProcessDetails SshTargetBackend::read_process_details(Pid pid) const
+{
+    try
+    {
+        return read_process_details_remote(pid);
+    }
+    catch (std::runtime_error const&)
+    {
+        return read_process_details_from_snapshot(pid);
+    }
+}
+
+ProcessDetails SshTargetBackend::read_process_details_from_snapshot(Pid pid) const
 {
     SampleOptions options;
     options.collect_services = false;
@@ -450,6 +472,28 @@ SystemSnapshot SshTargetBackend::sample_remote(SampleOptions const& options) con
     }
 
     return *snapshot;
+}
+
+ProcessDetails SshTargetBackend::read_process_details_remote(Pid pid) const
+{
+    SshCommandRequest request;
+    request.argv = build_ssh_process_details_argv(ssh_target_, remote_oitctl_, pid);
+    auto const result = runner_(request);
+    if (result.exit_code != 0)
+    {
+        throw std::runtime_error("remote OIT process details failed for ssh://" + ssh_target_ + " (exit " +
+                                 std::to_string(result.exit_code) + "): " + first_output_line(result.output));
+    }
+
+    std::string error;
+    auto details = parse_process_details_wire(result.output, error);
+    if (!details)
+    {
+        throw std::runtime_error("remote OIT process details parse failed for ssh://" + ssh_target_ + ": " +
+                                 error);
+    }
+
+    return *details;
 }
 
 ActionResult SshTargetBackend::run_remote_action(std::vector<std::string> const& remote_argv,

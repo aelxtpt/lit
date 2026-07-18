@@ -1,10 +1,12 @@
 #include "Test.hpp"
+#include "model/ProcessDetailsWire.hpp"
 #include "model/SnapshotWire.hpp"
 #include "target/SshTargetBackend.hpp"
 
 #include <algorithm>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace lt::test
@@ -65,6 +67,60 @@ SystemSnapshot remote_details_snapshot()
     snapshot.connections.push_back(std::move(socket));
 
     return snapshot;
+}
+
+ProcessDetails remote_process_details()
+{
+    ProcessDetails details;
+    details.info.pid = 100;
+    details.info.ppid = 1;
+    details.info.name = "remote-worker";
+    details.info.command = "/usr/bin/remote-worker";
+    details.info.user = "root";
+    details.info.uid = 42;
+    details.info.gid = 43;
+
+    ProcessInfo parent;
+    parent.pid = 1;
+    parent.name = "systemd";
+    details.parent = std::move(parent);
+
+    ProcessInfo child;
+    child.pid = 101;
+    child.ppid = 100;
+    child.name = "remote-child";
+    details.children.push_back(std::move(child));
+
+    details.threads.push_back(ThreadInfo{.tid = 1001, .name = "worker-thread", .state = "sleeping"});
+    details.fds.push_back(FileDescriptorInfo{.fd = 4, .target = "/var/log/app.log", .kind = "vnode"});
+    details.maps.push_back(MemoryMapInfo{.start = 4096,
+                                         .end = 8192,
+                                         .permissions = "r--p",
+                                         .offset = 0,
+                                         .device = "00:01",
+                                         .inode = 7,
+                                         .path = "/usr/bin/remote-worker"});
+    details.environment["REMOTE_MODE"] = "full";
+    details.credentials.real_uid = 42;
+    details.credentials.effective_uid = 42;
+    details.credentials.saved_uid = 42;
+    details.credentials.fs_uid = 42;
+    details.credentials.real_gid = 43;
+    details.credentials.effective_gid = 43;
+    details.credentials.saved_gid = 43;
+    details.credentials.fs_gid = 43;
+    details.namespaces.links["pid"] = "pid:[4026531836]";
+    details.cgroup.entries.push_back("0::/system.slice/remote.service");
+
+    SocketInfo socket;
+    socket.protocol = "tcp";
+    socket.local_address = "10.0.0.1";
+    socket.local_port = 8080;
+    socket.pid = 100;
+    socket.process_name = "remote-worker";
+    details.sockets.push_back(std::move(socket));
+
+    return details;
 }
 
 bool contains_arg(std::vector<std::string> const& argv, std::string const& arg)
@@ -138,19 +194,54 @@ void advertises_remote_linux_capabilities()
     require(capabilities.gpus, "ssh target should advertise gpu snapshots");
 }
 
-void reads_process_details_from_snapshot()
+void reads_process_details_from_remote_wire()
 {
     std::vector<std::string> captured;
     SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
         captured = request.argv;
+        return SshCommandResult{0, process_details_wire_text(remote_process_details())};
+    });
+
+    auto const details = backend.read_process_details(100);
+
+    std::vector<std::string> const expected = {
+            "ssh", "user@host", "oitctl", "--process-details-wire-v1", "--pid", "100"};
+    require(captured == expected, "remote process details argv mismatch");
+    require(details.info.name == "remote-worker", "remote details process mismatch");
+    require(details.parent && details.parent->name == "systemd", "remote details parent mismatch");
+    require(details.children.size() == 1 && details.children[0].name == "remote-child",
+            "remote details children mismatch");
+    require(details.threads.size() == 1 && details.threads[0].name == "worker-thread",
+            "remote details threads mismatch");
+    require(details.fds.size() == 1 && details.fds[0].fd == 4, "remote details fd mismatch");
+    require(details.maps.size() == 1 && details.maps[0].inode == 7, "remote details map mismatch");
+    require(details.environment.at("REMOTE_MODE") == "full", "remote details environment mismatch");
+    require(details.credentials.real_uid == 42 && details.credentials.real_gid == 43,
+            "remote details credentials mismatch");
+    require(details.namespaces.links.at("pid") == "pid:[4026531836]", "remote details namespace mismatch");
+    require(details.cgroup.entries.size() == 1, "remote details cgroup mismatch");
+    require(details.sockets.size() == 1 && details.sockets[0].local_port == 8080, "remote details sockets mismatch");
+}
+
+void falls_back_to_snapshot_process_details()
+{
+    std::vector<std::vector<std::string>> calls;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        calls.push_back(request.argv);
+        if (calls.size() == 1)
+        {
+            return SshCommandResult{2, "unknown argument: --process-details-wire-v1\n"};
+        }
         return SshCommandResult{0, snapshot_wire_text(remote_details_snapshot())};
     });
 
     auto const details = backend.read_process_details(100);
 
-    require(contains_arg(captured, "--no-services"), "details snapshot should skip services");
-    require(contains_arg(captured, "--no-startup"), "details snapshot should skip startup entries");
-    require(!contains_arg(captured, "--no-connections"), "details snapshot should collect connections");
+    require(calls.size() == 2, "remote details should fallback to snapshot after wire failure");
+    require(contains_arg(calls[0], "--process-details-wire-v1"), "details should try the dedicated wire first");
+    require(contains_arg(calls[1], "--no-services"), "details snapshot should skip services");
+    require(contains_arg(calls[1], "--no-startup"), "details snapshot should skip startup entries");
+    require(!contains_arg(calls[1], "--no-connections"), "details snapshot should collect connections");
     require(details.info.name == "remote-worker", "remote details process mismatch");
     require(details.info.command == "/usr/bin/remote-worker", "remote details command mismatch");
     require(details.parent && details.parent->name == "systemd", "remote details parent mismatch");
@@ -388,7 +479,8 @@ void ssh_target_backend_tests(std::vector<Case>& cases)
     cases.push_back({"ssh target quotes remote snapshot argv", quotes_remote_snapshot_argv});
     cases.push_back({"ssh target samples remote snapshot", samples_remote_snapshot});
     cases.push_back({"ssh target advertises remote linux capabilities", advertises_remote_linux_capabilities});
-    cases.push_back({"ssh target reads process details from snapshot", reads_process_details_from_snapshot});
+    cases.push_back({"ssh target reads process details from remote wire", reads_process_details_from_remote_wire});
+    cases.push_back({"ssh target falls back to snapshot process details", falls_back_to_snapshot_process_details});
     cases.push_back({"ssh target reads service details from snapshot", reads_service_details_from_snapshot});
     cases.push_back({"ssh target runs remote process action", runs_remote_process_action});
     cases.push_back({"ssh target runs remote service action", runs_remote_service_action});

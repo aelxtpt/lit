@@ -29,6 +29,11 @@ build_ssh_snapshot_argv(std::string const& ssh_target,
                         std::string const& remote_oitctl,
                         SampleOptions const& options);
 
+[[nodiscard]] std::vector<std::string>
+build_ssh_process_details_argv(std::string const& ssh_target,
+                               std::string const& remote_oitctl,
+                               Pid pid);
+
 class SshTargetBackend final : public TargetBackend
 {
 public:
@@ -51,6 +56,8 @@ public:
 
 private:
     [[nodiscard]] SystemSnapshot sample_remote(SampleOptions const& options) const;
+    [[nodiscard]] ProcessDetails read_process_details_remote(Pid pid) const;
+    [[nodiscard]] ProcessDetails read_process_details_from_snapshot(Pid pid) const;
     [[nodiscard]] ActionResult run_remote_action(std::vector<std::string> const& remote_argv,
                                                  std::string input = {},
                                                  bool pipe_stdin = false) const;

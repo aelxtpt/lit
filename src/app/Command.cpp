@@ -1,5 +1,7 @@
 #include "app/Command.hpp"
 
+#include "model/ProcessDetailsWire.hpp"
+
 #include <charconv>
 #include <sstream>
 #include <string>
@@ -174,6 +176,23 @@ void validate_remote_action(CommandLineOptions& options)
     }
 }
 
+void validate_process_details_wire(CommandLineOptions& options)
+{
+    if (!options.process_details_wire)
+    {
+        return;
+    }
+
+    if (options.action)
+    {
+        options.errors.emplace_back("--process-details-wire-v1 cannot be combined with --remote-action-v1");
+    }
+    if (options.process_details_pid <= 0)
+    {
+        options.errors.emplace_back("--process-details-wire-v1 requires --pid");
+    }
+}
+
 bool assign_service_unit(CommandLineOptions& options, std::string_view value)
 {
     if (!options.action)
@@ -256,6 +275,15 @@ CommandLineOptions parse_command_line(int argc, char** argv)
         {
             options.snapshot_wire = true;
         }
+        else if (arg == process_details_wire_flag)
+        {
+            if (options.process_details_wire)
+            {
+                options.errors.emplace_back("--process-details-wire-v1 can only be provided once");
+                continue;
+            }
+            options.process_details_wire = true;
+        }
         else if (arg == remote_action_flag)
         {
             parse_remote_action(options, argc, argv, i);
@@ -330,9 +358,14 @@ CommandLineOptions parse_command_line(int argc, char** argv)
                 options.errors.emplace_back("--pid must be a positive integer");
                 continue;
             }
+            if (options.process_details_wire)
+            {
+                options.process_details_pid = static_cast<Pid>(*parsed);
+                continue;
+            }
             if (!options.action || options.action->kind != TargetActionKind::process)
             {
-                options.errors.emplace_back("--pid requires --remote-action-v1 process");
+                options.errors.emplace_back("--pid requires --remote-action-v1 process or --process-details-wire-v1");
                 continue;
             }
             options.action->process.pid = static_cast<Pid>(*parsed);
@@ -487,6 +520,7 @@ CommandLineOptions parse_command_line(int argc, char** argv)
         }
     }
     validate_remote_action(options);
+    validate_process_details_wire(options);
     return options;
 }
 

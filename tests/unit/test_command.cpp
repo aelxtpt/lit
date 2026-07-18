@@ -144,10 +144,25 @@ void parses_remote_startup_enable_action()
             "remote startup enable path mismatch");
 }
 
+void parses_process_details_wire()
+{
+    auto options = parse({"oitctl", "--process-details-wire-v1", "--pid", "123"});
+
+    require(options.errors.empty(), "process details wire should parse without errors");
+    require(options.process_details_wire, "process details wire flag mismatch");
+    require(options.process_details_pid == 123, "process details pid mismatch");
+}
+
 void rejects_remote_process_action_without_pid()
 {
     auto options = parse({"oitctl", "--remote-action-v1", "process", "terminate"});
     require(!options.errors.empty(), "remote process action without pid should produce an error");
+}
+
+void rejects_process_details_wire_without_pid()
+{
+    auto options = parse({"oitctl", "--process-details-wire-v1"});
+    require(!options.errors.empty(), "process details wire without pid should produce an error");
 }
 
 void rejects_remote_service_override_without_stdin()
@@ -179,7 +194,9 @@ void command_tests(std::vector<Case>& cases)
     cases.push_back({"command parses remote service override action", parses_remote_service_override_action});
     cases.push_back({"command parses remote startup save action", parses_remote_startup_save_action});
     cases.push_back({"command parses remote startup enable action", parses_remote_startup_enable_action});
+    cases.push_back({"command parses process details wire", parses_process_details_wire});
     cases.push_back({"command rejects remote process action without pid", rejects_remote_process_action_without_pid});
+    cases.push_back({"command rejects process details wire without pid", rejects_process_details_wire_without_pid});
     cases.push_back({"command rejects remote service override without stdin",
                      rejects_remote_service_override_without_stdin});
     cases.push_back({"command rejects remote startup save without stdin", rejects_remote_startup_save_without_stdin});

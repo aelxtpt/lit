@@ -1,5 +1,6 @@
 #include "app/App.hpp"
 
+#include "model/ProcessDetailsWire.hpp"
 #include "model/SnapshotWire.hpp"
 #include "target/TargetActionProtocol.hpp"
 #include "target/TargetFactory.hpp"
@@ -62,6 +63,21 @@ int App::run()
     {
         std::cout << "oitctl 0.1.0\n";
         return 0;
+    }
+
+    if (options_.process_details_wire)
+    {
+        try
+        {
+            auto const details = target_->read_process_details(options_.process_details_pid);
+            write_process_details_wire(details, std::cout);
+            return 0;
+        }
+        catch (std::exception const& error)
+        {
+            std::cerr << "error: " << error.what() << "\n";
+            return 1;
+        }
     }
 
     if (options_.action)
