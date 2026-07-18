@@ -144,6 +144,16 @@ cpack --config build-release/CPackConfig.cmake -G RPM
 cpack --config build-release/CPackConfig.cmake -G DEB
 ```
 
+On macOS, the default CPack generators emit TGZ and ZIP archives for the CLI
+install tree. When the optional GUI dependencies are present and `oit-gui.app`
+is built, the macOS CPack config also enables the DragNDrop DMG generator:
+
+```sh
+cpack --config build-release/CPackConfig.cmake -G TGZ
+cpack --config build-release/CPackConfig.cmake -G ZIP
+cpack --config build-release/CPackConfig.cmake -G DragNDrop
+```
+
 On Fedora, build and install the RPM with:
 
 ```sh

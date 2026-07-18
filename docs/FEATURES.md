@@ -75,4 +75,5 @@
 
 - Linux install metadata for desktop launchers, scalable icons, AppStream,
   Polkit, CPack TGZ/RPM/DEB metadata, and an AppImage/AppDir helper.
-- macOS packaging is not implemented yet.
+- macOS CPack metadata for CLI TGZ/ZIP archives, with DragNDrop DMG packaging
+  enabled when the optional GUI bundle target is available.
