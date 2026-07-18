@@ -299,6 +299,19 @@ double average_latency_ms(uint64_t current_ops, uint64_t previous_ops, uint64_t 
     return static_cast<double>(current_ms - previous_ms) / static_cast<double>(ops_delta);
 }
 
+double busy_percent(DiskSample const& current, DiskSample const& previous, std::chrono::duration<double> elapsed)
+{
+    if (elapsed.count() <= 0.0 || current.read_ms < previous.read_ms || current.write_ms < previous.write_ms)
+    {
+        return 0.0;
+    }
+
+    auto const elapsed_ms = elapsed.count() * 1000.0;
+    auto const busy_ms =
+            static_cast<double>((current.read_ms - previous.read_ms) + (current.write_ms - previous.write_ms));
+    return std::clamp((busy_ms / elapsed_ms) * 100.0, 0.0, 100.0);
+}
+
 } // namespace
 
 std::optional<DiskSample> mac_disk_sample_from_properties(MacDiskProperties const& properties)
@@ -332,6 +345,7 @@ void assign_macos_disk_rates(DiskSample& current,
     current.write_bytes_per_sec = sector_bytes_per_second(current.sectors_written, previous.sectors_written, elapsed);
     current.read_iops = operations_per_second(current.reads_completed, previous.reads_completed, elapsed);
     current.write_iops = operations_per_second(current.writes_completed, previous.writes_completed, elapsed);
+    current.utilization_percent = busy_percent(current, previous, elapsed);
     current.avg_read_latency_ms = average_latency_ms(
             current.reads_completed, previous.reads_completed, current.read_ms, previous.read_ms);
     current.avg_write_latency_ms = average_latency_ms(

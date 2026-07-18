@@ -54,7 +54,8 @@
   tree signals, and nice/priority changes.
 - Performance snapshot from Mach, `sysctl`, `getmntinfo`, and `getifaddrs`:
   CPU, load, memory, swap, mounts, IOKit block-storage disk statistics,
-  network interfaces, uptime when permitted, OS version, and kernel version.
+  derived disk throughput and busy estimates, network interfaces, uptime when
+  permitted, OS version, and kernel version.
 - GPU inventory and current utilization from IOKit `IOAccelerator`
   performance statistics when exposed by the driver.
 - System thermal warning level through IOPM and power-source temperature sensors

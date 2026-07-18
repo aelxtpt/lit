@@ -15,8 +15,9 @@ GUI target is available.
   changes, performance, launchd inventory and safe
   start/stop/restart/enable/disable actions, startup plist inventory and
   launchd enable/disable actions, validated plist editing for editable startup
-  entries, mounts, IOKit block-storage disk statistics, network interfaces,
-  socket inventory, and IOKit GPU inventory/utilization, power-source
+  entries, mounts, IOKit block-storage disk statistics with derived throughput
+  and busy estimates, network interfaces, socket inventory, and IOKit GPU
+  inventory/utilization, power-source
   temperature sensors when exposed, system thermal warning level, plus
   filesystem sync for disk actions.
   Linux-only

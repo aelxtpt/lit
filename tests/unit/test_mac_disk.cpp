@@ -2,12 +2,18 @@
 #include "platform/macos/MacDisk.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <vector>
 
 namespace lt::test
 {
 namespace
 {
+
+bool near(double lhs, double rhs)
+{
+    return std::fabs(lhs - rhs) < 0.0001;
+}
 
 void maps_iokit_disk_properties()
 {
@@ -97,6 +103,7 @@ void assigns_disk_rates_from_counter_deltas()
     require(current.write_bytes_per_sec == 2048, "mac disk write rate mismatch");
     require(current.read_iops == 5.0, "mac disk read iops mismatch");
     require(current.write_iops == 2.0, "mac disk write iops mismatch");
+    require(near(current.utilization_percent, 3.5), "mac disk busy percent mismatch");
     require(current.avg_read_latency_ms == 5.0, "mac disk read latency mismatch");
     require(current.avg_write_latency_ms == 5.0, "mac disk write latency mismatch");
 }
@@ -125,8 +132,24 @@ void leaves_rates_zero_on_counter_reset()
     require(current.write_bytes_per_sec == 0, "mac disk reset write rate should be zero");
     require(current.read_iops == 0.0, "mac disk reset read iops should be zero");
     require(current.write_iops == 0.0, "mac disk reset write iops should be zero");
+    require(current.utilization_percent == 0.0, "mac disk reset busy percent should be zero");
     require(current.avg_read_latency_ms == 0.0, "mac disk reset read latency should be zero");
     require(current.avg_write_latency_ms == 0.0, "mac disk reset write latency should be zero");
+}
+
+void clamps_disk_busy_percent()
+{
+    DiskSample previous;
+    previous.read_ms = 100;
+    previous.write_ms = 200;
+
+    DiskSample current = previous;
+    current.read_ms += 750;
+    current.write_ms += 750;
+
+    assign_macos_disk_rates(current, previous, std::chrono::duration<double>(1.0));
+
+    require(current.utilization_percent == 100.0, "mac disk busy percent should be clamped");
 }
 
 void reads_iokit_disks()
@@ -144,6 +167,7 @@ void mac_disk_tests(std::vector<Case>& cases)
     cases.push_back({"mac disk appends mount fallbacks", appends_mount_disk_fallbacks});
     cases.push_back({"mac disk assigns rates from counter deltas", assigns_disk_rates_from_counter_deltas});
     cases.push_back({"mac disk leaves rates zero on counter reset", leaves_rates_zero_on_counter_reset});
+    cases.push_back({"mac disk clamps busy percent", clamps_disk_busy_percent});
     cases.push_back({"mac disk reads iokit disks", reads_iokit_disks});
 }
 
