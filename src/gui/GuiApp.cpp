@@ -5,6 +5,7 @@
 #include "core/Text.hpp"
 #include "gui/GuiActionWorkers.hpp"
 #include "gui/GuiDiskUsage.hpp"
+#include "gui/GuiHostnameResolver.hpp"
 #include "gui/GuiWorkers.hpp"
 #include "gui/UiKit.hpp"
 #include "imgui.h"
@@ -17,7 +18,6 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <algorithm>
-#include <arpa/inet.h>
 #include <atomic>
 #include <cctype>
 #include <cerrno>
@@ -37,8 +37,6 @@
     #include <mach-o/dyld.h>
 #endif
 #include <mutex>
-#include <netdb.h>
-#include <netinet/in.h>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -597,12 +595,6 @@ std::string endpoint_address(SocketInfo const& socket, bool local)
 uint16_t endpoint_port(SocketInfo const& socket, bool local)
 {
     return local ? socket.local_port : socket.remote_port;
-}
-
-bool is_wildcard_address(std::string_view address)
-{
-    return address.empty() || address == "0.0.0.0" || address == "::" ||
-           address == "0000:0000:0000:0000:0000:0000:0000:0000";
 }
 
 std::string format_rate(double bytes_per_second)
@@ -1762,145 +1754,6 @@ char const* disk_action_label(DiskAction action)
     }
     return "disk action";
 }
-
-std::optional<std::string> reverse_lookup_address(std::string const& address)
-{
-    if (is_wildcard_address(address))
-    {
-        return std::nullopt;
-    }
-
-    sockaddr_storage storage{};
-    socklen_t length = 0;
-    if (sockaddr_in addr4{}; inet_pton(AF_INET, address.c_str(), &addr4.sin_addr) == 1)
-    {
-        addr4.sin_family = AF_INET;
-        std::memcpy(&storage, &addr4, sizeof(addr4));
-        length = sizeof(addr4);
-    }
-    else if (sockaddr_in6 addr6{}; inet_pton(AF_INET6, address.c_str(), &addr6.sin6_addr) == 1)
-    {
-        addr6.sin6_family = AF_INET6;
-        std::memcpy(&storage, &addr6, sizeof(addr6));
-        length = sizeof(addr6);
-    }
-    else
-    {
-        return std::nullopt;
-    }
-
-    char host[NI_MAXHOST]{};
-    int const rc = getnameinfo(
-            reinterpret_cast<sockaddr const*>(&storage), length, host, sizeof(host), nullptr, 0, NI_NAMEREQD);
-    if (rc != 0 || host[0] == '\0' || address == host)
-    {
-        return std::nullopt;
-    }
-    return std::string(host);
-}
-
-class HostnameResolver
-{
-public:
-    ~HostnameResolver() { stop(); }
-
-    void start()
-    {
-        {
-            std::lock_guard lock(mutex_);
-            if (running_)
-            {
-                return;
-            }
-            running_ = true;
-        }
-        worker_ = std::thread(&HostnameResolver::run_loop, this);
-    }
-
-    void stop()
-    {
-        {
-            std::lock_guard lock(mutex_);
-            if (!running_)
-            {
-                return;
-            }
-            running_ = false;
-        }
-        cv_.notify_all();
-        if (worker_.joinable())
-        {
-            worker_.join();
-        }
-    }
-
-    void request(std::vector<std::string> const& addresses)
-    {
-        bool added = false;
-        {
-            std::lock_guard lock(mutex_);
-            for (auto const& address : addresses)
-            {
-                if (is_wildcard_address(address) || cache_.contains(address) || pending_.contains(address))
-                {
-                    continue;
-                }
-                pending_.insert(address);
-                requested_.push_back(address);
-                added = true;
-            }
-        }
-        if (added)
-        {
-            cv_.notify_all();
-        }
-    }
-
-    [[nodiscard]] std::optional<std::string> host_for(std::string const& address) const
-    {
-        std::lock_guard lock(mutex_);
-        auto const it = cache_.find(address);
-        if (it == cache_.end() || it->second.empty())
-        {
-            return std::nullopt;
-        }
-        return it->second;
-    }
-
-private:
-    void run_loop()
-    {
-        while (true)
-        {
-            std::vector<std::string> addresses;
-            {
-                std::unique_lock lock(mutex_);
-                cv_.wait(lock, [this] { return !running_ || !requested_.empty(); });
-                if (!running_)
-                {
-                    break;
-                }
-                addresses.swap(requested_);
-            }
-
-            for (auto const& address : addresses)
-            {
-                auto const host = reverse_lookup_address(address).value_or("");
-                std::lock_guard lock(mutex_);
-                cache_[address] = host;
-                pending_.erase(address);
-            }
-        }
-    }
-
-    mutable std::mutex mutex_;
-    std::condition_variable cv_;
-    std::thread worker_;
-    std::unordered_map<std::string, std::string> cache_;
-    std::unordered_set<std::string> pending_;
-    std::vector<std::string> requested_;
-    bool running_ = false;
-};
 
 class GuiState
 {

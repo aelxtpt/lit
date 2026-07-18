@@ -258,6 +258,7 @@ if(OIT_GUI_PLATFORM_SUPPORTED
     src/gui/GuiActionWorkers.cpp
     src/gui/GuiApp.cpp
     src/gui/GuiDiskUsage.cpp
+    src/gui/GuiHostnameResolver.cpp
     src/gui/GuiWorkers.cpp
     src/gui/UiKit.cpp)
   target_link_libraries(oit-gui PRIVATE oit_core imgui_vendor)
@@ -278,10 +279,12 @@ if(OIT_BUILD_TESTS)
 
   set(OIT_TEST_SOURCES
     src/gui/GuiDiskUsage.cpp
+    src/gui/GuiHostnameResolver.cpp
     tests/unit/test_main.cpp
     tests/unit/test_command.cpp
     tests/unit/test_config.cpp
     tests/unit/test_gui_disk_usage.cpp
+    tests/unit/test_gui_hostname_resolver.cpp
     tests/unit/test_severity.cpp)
 
   if(OIT_PLATFORM_LINUX)
@@ -388,6 +391,8 @@ if(OIT_CLANG_FORMAT)
     src/gui/GuiApp.hpp
     src/gui/GuiDiskUsage.cpp
     src/gui/GuiDiskUsage.hpp
+    src/gui/GuiHostnameResolver.cpp
+    src/gui/GuiHostnameResolver.hpp
     src/gui/GuiWorkers.cpp
     src/gui/GuiWorkers.hpp
     src/gui/main_gui.cpp
@@ -444,6 +449,7 @@ if(OIT_CLANG_FORMAT)
     tests/unit/test_config.cpp
     tests/unit/test_desktop_entries.cpp
     tests/unit/test_gui_disk_usage.cpp
+    tests/unit/test_gui_hostname_resolver.cpp
     tests/unit/test_main.cpp
     tests/unit/test_procfs.cpp
     tests/unit/test_severity.cpp
