@@ -5,6 +5,10 @@ project(OIT
   DESCRIPTION "OS Internals Toolkit"
   LANGUAGES CXX)
 
+if(APPLE)
+  enable_language(OBJCXX)
+endif()
+
 include(GNUInstallDirs)
 include(cmake/CompilerOptions.cmake)
 include(cmake/Dependencies.cmake)
@@ -289,17 +293,30 @@ if(OIT_GUI_PLATFORM_SUPPORTED
     OIT_INSTALL_FONT_PATH="${CMAKE_INSTALL_FULL_DATADIR}/oit/fonts/JetBrainsMono-Regular.ttf"
     OIT_SOURCE_FONT_PATH="${OIT_UI_FONT}")
   if(OIT_PLATFORM_MACOS)
+    set(OIT_MACOS_BUNDLE_ICON
+        "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/macos/OIT.icns")
+    set(OIT_MACOS_RUNTIME_ICON
+        "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/hicolor/512x512/apps/${OIT_APP_ID}.png")
     set_source_files_properties("${OIT_UI_FONT}" PROPERTIES
       MACOSX_PACKAGE_LOCATION "Resources/fonts")
     set_source_files_properties("${OIT_UI_FONT_LICENSE}" PROPERTIES
       MACOSX_PACKAGE_LOCATION "Resources/licenses")
+    set_source_files_properties("${OIT_MACOS_BUNDLE_ICON}" PROPERTIES
+      MACOSX_PACKAGE_LOCATION "Resources")
+    set_source_files_properties("${OIT_MACOS_RUNTIME_ICON}" PROPERTIES
+      MACOSX_PACKAGE_LOCATION "Resources/icons")
     target_sources(oit-gui PRIVATE
+      src/platform/macos/MacApplication.mm
       "${OIT_UI_FONT}"
-      "${OIT_UI_FONT_LICENSE}")
+      "${OIT_UI_FONT_LICENSE}"
+      "${OIT_MACOS_BUNDLE_ICON}"
+      "${OIT_MACOS_RUNTIME_ICON}")
+    target_link_libraries(oit-gui PRIVATE "-framework AppKit")
     set_target_properties(oit-gui PROPERTIES
       MACOSX_BUNDLE TRUE
       MACOSX_BUNDLE_BUNDLE_NAME "OIT"
       MACOSX_BUNDLE_GUI_IDENTIFIER "${OIT_APP_ID}"
+      MACOSX_BUNDLE_ICON_FILE "OIT.icns"
       MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
       MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
   endif()
@@ -374,6 +391,13 @@ if(OIT_BUILD_TESTS)
                    --no-startup --no-connections)
   set_tests_properties(oit-cli-json-smoke PROPERTIES
     PASS_REGULAR_EXPRESSION "\"processes\"")
+
+  if(OIT_PLATFORM_MACOS AND OIT_GUI_TARGET_BUILT)
+    add_test(NAME oit-macos-bundle-icon
+             COMMAND "${CMAKE_COMMAND}"
+                     "-DOIT_APP_BUNDLE=$<TARGET_BUNDLE_DIR:oit-gui>"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/VerifyMacBundleIcon.cmake")
+  endif()
 endif()
 
 install(TARGETS oitctl RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
@@ -512,6 +536,8 @@ if(OIT_CLANG_FORMAT)
     src/platform/linux/Systemd.hpp
     src/platform/macos/MacBackend.cpp
     src/platform/macos/MacBackend.hpp
+    src/platform/macos/MacApplication.hpp
+    src/platform/macos/MacApplication.mm
     src/platform/macos/MacDisk.cpp
     src/platform/macos/MacDisk.hpp
     src/platform/macos/MacDiskActions.cpp

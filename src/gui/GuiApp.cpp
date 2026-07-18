@@ -17,6 +17,9 @@
 #include "imgui_stdlib.h"
 #include "implot.h"
 #include "model/Snapshot.hpp"
+#if defined(OIT_PLATFORM_MACOS)
+    #include "platform/macos/MacApplication.hpp"
+#endif
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -139,15 +142,19 @@ std::vector<std::filesystem::path> icon_candidate_paths()
     if (auto const executable = process::executable_path())
     {
         auto const bin_dir = executable->parent_path();
+#if defined(OIT_PLATFORM_MACOS)
+        paths.push_back(bin_dir.parent_path() / "Resources" / "icons" / "io.github.aelxtpt.oit.png");
+#else
         paths.push_back(bin_dir.parent_path() / "share" / "icons" / "hicolor" / "512x512" / "apps" /
                         "io.github.aelxtpt.oit.png");
+#endif
     }
     paths.emplace_back("packaging/icons/hicolor/512x512/apps/"
                        "io.github.aelxtpt.oit.png");
     return paths;
 }
 
-SDL_Surface* load_oit_window_icon()
+std::optional<std::filesystem::path> oit_icon_path()
 {
     for (auto const& path : icon_candidate_paths())
     {
@@ -156,12 +163,10 @@ SDL_Surface* load_oit_window_icon()
         {
             continue;
         }
-        if (SDL_Surface* surface = SDL_LoadPNG(path.string().c_str()))
-        {
-            return surface;
-        }
+        return path;
     }
-    return nullptr;
+
+    return std::nullopt;
 }
 
 std::vector<std::filesystem::path> font_candidate_paths()
@@ -2575,11 +2580,18 @@ int GuiState::run()
         SDL_Quit();
         return 1;
     }
-    SDL_Surface* window_icon = load_oit_window_icon();
+    auto const window_icon_path = oit_icon_path();
+    SDL_Surface* window_icon = window_icon_path ? SDL_LoadPNG(window_icon_path->string().c_str()) : nullptr;
     if (window_icon != nullptr)
     {
         (void)SDL_SetWindowIcon(window, window_icon);
     }
+#if defined(OIT_PLATFORM_MACOS)
+    if (window_icon_path)
+    {
+        (void)set_macos_application_icon(*window_icon_path);
+    }
+#endif
 
     ImVector<char const*> extensions;
     uint32_t sdl_extensions_count = 0;
