@@ -1,5 +1,6 @@
 #include "platform/linux/LinuxBackend.hpp"
 
+#include "platform/linux/DiskActions.hpp"
 #include "platform/linux/DesktopEntries.hpp"
 #include "platform/linux/LinuxHelpers.hpp"
 #include "platform/linux/Sysfs.hpp"
@@ -106,6 +107,7 @@ TargetCapabilities LocalLinuxBackend::capabilities() const
     capabilities.process_cgroup_freeze = true;
     capabilities.performance = true;
     capabilities.disks = true;
+    capabilities.disk_actions = true;
     capabilities.services = true;
     capabilities.service_actions = true;
     capabilities.service_overrides = true;
@@ -165,6 +167,11 @@ ActionResult LocalLinuxBackend::run_startup_action(TargetStartupActionRequest co
             return write_desktop_entry_file(request.path, request.content);
     }
     return {false, "unknown startup action"};
+}
+
+ActionResult LocalLinuxBackend::run_disk_action(TargetDiskAction action) const
+{
+    return run_linux_disk_action(action);
 }
 
 } // namespace lt

@@ -145,6 +145,7 @@ if(OIT_PLATFORM_LINUX)
   list(APPEND OIT_PLATFORM_SOURCES
     src/platform/linux/Actions.cpp
     src/platform/linux/BpfManager.cpp
+    src/platform/linux/DiskActions.cpp
     src/platform/linux/DesktopEntries.cpp
     src/platform/linux/Gpu.cpp
     src/platform/linux/LinuxBackend.cpp
@@ -369,6 +370,8 @@ if(OIT_CLANG_FORMAT)
     src/platform/linux/Actions.hpp
     src/platform/linux/BpfManager.cpp
     src/platform/linux/BpfManager.hpp
+    src/platform/linux/DiskActions.cpp
+    src/platform/linux/DiskActions.hpp
     src/platform/linux/DesktopEntries.cpp
     src/platform/linux/DesktopEntries.hpp
     src/platform/linux/Gpu.cpp

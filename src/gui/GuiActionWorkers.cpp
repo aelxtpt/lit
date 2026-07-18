@@ -86,6 +86,21 @@ TargetStartupAction target_startup_action(StartupAction action)
     return TargetStartupAction::enable;
 }
 
+TargetDiskAction target_disk_action(DiskAction action)
+{
+    switch (action)
+    {
+        case DiskAction::sync_all:
+            return TargetDiskAction::sync_all;
+        case DiskAction::trim_ssds:
+            return TargetDiskAction::trim_ssds;
+        case DiskAction::drop_caches:
+            return TargetDiskAction::drop_caches;
+    }
+
+    return TargetDiskAction::sync_all;
+}
+
 ActionResult run_target_process_action(TargetBackend& target, ProcessActionRequest const& request)
 {
     if (request.pid <= 0)
@@ -581,6 +596,120 @@ void StartupActionWorker::run_loop()
             has_result_ = true;
             executing_ = false;
             executing_path_.reset();
+            ++generation_;
+        }
+    }
+}
+
+DiskActionWorker::~DiskActionWorker()
+{
+    stop();
+}
+
+void DiskActionWorker::start()
+{
+    {
+        std::lock_guard lock(mutex_);
+        if (running_)
+        {
+            return;
+        }
+
+        running_ = true;
+    }
+
+    worker_ = std::thread(&DiskActionWorker::run_loop, this);
+}
+
+void DiskActionWorker::stop()
+{
+    {
+        std::lock_guard lock(mutex_);
+        if (!running_)
+        {
+            return;
+        }
+
+        running_ = false;
+    }
+
+    cv_.notify_all();
+    if (worker_.joinable())
+    {
+        worker_.join();
+    }
+}
+
+void DiskActionWorker::request(DiskAction action)
+{
+    {
+        std::lock_guard lock(mutex_);
+        requested_action_ = action;
+    }
+
+    cv_.notify_all();
+}
+
+bool DiskActionWorker::try_consume(ActionResult& out, uint64_t& seen_generation)
+{
+    std::lock_guard lock(mutex_);
+    if (!has_result_ || generation_ == seen_generation)
+    {
+        return false;
+    }
+
+    out = last_result_;
+    seen_generation = generation_;
+    return true;
+}
+
+DiskActionWorkerStatus DiskActionWorker::status() const
+{
+    std::lock_guard lock(mutex_);
+    return DiskActionWorkerStatus{executing_, executing_action_, has_result_, generation_, last_result_};
+}
+
+void DiskActionWorker::run_loop()
+{
+    auto target = create_local_target_backend();
+
+    while (true)
+    {
+        DiskAction action = DiskAction::sync_all;
+        {
+            std::unique_lock lock(mutex_);
+            cv_.wait(lock, [this] { return !running_ || requested_action_.has_value(); });
+            if (!running_)
+            {
+                break;
+            }
+
+            action = *requested_action_;
+            requested_action_.reset();
+            executing_ = true;
+            executing_action_ = action;
+        }
+
+        ActionResult result;
+        try
+        {
+            result = target->run_disk_action(target_disk_action(action));
+        }
+        catch (std::exception const& error)
+        {
+            result = {false, error.what()};
+        }
+        catch (...)
+        {
+            result = {false, "unknown disk action error"};
+        }
+
+        {
+            std::lock_guard lock(mutex_);
+            last_result_ = std::move(result);
+            has_result_ = true;
+            executing_ = false;
+            executing_action_.reset();
             ++generation_;
         }
     }

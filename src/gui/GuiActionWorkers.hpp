@@ -225,4 +225,47 @@ private:
     bool has_result_ = false;
 };
 
+enum class DiskAction
+{
+    sync_all,
+    trim_ssds,
+    drop_caches,
+};
+
+struct DiskActionWorkerStatus
+{
+    bool running = false;
+    std::optional<DiskAction> action;
+    bool has_result = false;
+    uint64_t generation = 0;
+    ActionResult last_result;
+};
+
+class DiskActionWorker
+{
+public:
+    ~DiskActionWorker();
+
+    void start();
+    void stop();
+    void request(DiskAction action);
+
+    [[nodiscard]] bool try_consume(ActionResult& out, uint64_t& seen_generation);
+    [[nodiscard]] DiskActionWorkerStatus status() const;
+
+private:
+    void run_loop();
+
+    mutable std::mutex mutex_;
+    std::condition_variable cv_;
+    std::thread worker_;
+    std::optional<DiskAction> requested_action_;
+    std::optional<DiskAction> executing_action_;
+    ActionResult last_result_;
+    uint64_t generation_ = 0;
+    bool running_ = false;
+    bool executing_ = false;
+    bool has_result_ = false;
+};
+
 } // namespace lt
