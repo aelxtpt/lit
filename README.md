@@ -70,6 +70,16 @@ ccache wrapper without write access to its temporary directory.
 ./build/oitctl --once --json
 ```
 
+Attach to a Linux host that already has `oitctl` available over SSH:
+
+```sh
+./build/oitctl --ssh user@linux-host --watch
+./build/oitctl --target ssh://user@linux-host --once --json --processes 20
+```
+
+Use `--remote-oitctl /path/to/oitctl` when the command is not in the remote
+login path.
+
 On GUI builds:
 
 ```sh

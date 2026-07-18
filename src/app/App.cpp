@@ -1,5 +1,6 @@
 #include "app/App.hpp"
 
+#include "app/RemoteRunner.hpp"
 #include "target/TargetFactory.hpp"
 
 #include <chrono>
@@ -12,7 +13,7 @@ namespace lt
 App::App(int argc, char** argv)
     : options_(parse_command_line(argc, argv))
     , config_(ConfigStore().load())
-    , target_(create_local_target_backend())
+    , target_(options_.ssh_target ? nullptr : create_local_target_backend())
 {
     if (options_.process_limit == 30)
     {
@@ -46,6 +47,11 @@ int App::run()
     {
         std::cout << "oitctl 0.1.0\n";
         return 0;
+    }
+
+    if (options_.ssh_target)
+    {
+        return run_remote_oitctl(options_);
     }
 
     SampleOptions sample_options;

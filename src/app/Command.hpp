@@ -18,6 +18,8 @@ struct CommandLineOptions
     bool include_services = true;
     bool include_startup = true;
     bool include_connections = true;
+    std::optional<std::string> ssh_target;
+    std::string remote_oitctl = "oitctl";
     std::size_t process_limit = 30;
     int refresh_ms = 1000;
     std::vector<std::string> errors;

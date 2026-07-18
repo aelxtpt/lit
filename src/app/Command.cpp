@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <sstream>
+#include <string>
 #include <string_view>
 
 namespace lt
@@ -21,6 +22,21 @@ std::optional<int> parse_int(std::string_view value)
         return std::nullopt;
     }
     return parsed;
+}
+
+bool starts_with(std::string_view value, std::string_view prefix)
+{
+    return value.size() >= prefix.size() && value.substr(0, prefix.size()) == prefix;
+}
+
+void set_ssh_target(CommandLineOptions& options, std::string_view value, std::string_view source)
+{
+    if (value.empty() || value.front() == '-')
+    {
+        options.errors.emplace_back(std::string(source) + " requires a non-empty SSH target");
+        return;
+    }
+    options.ssh_target = std::string(value);
 }
 
 } // namespace
@@ -65,6 +81,51 @@ CommandLineOptions parse_command_line(int argc, char** argv)
         {
             options.include_connections = false;
         }
+        else if (arg == "--ssh")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--ssh requires an SSH target");
+                continue;
+            }
+            set_ssh_target(options, argv[++i], "--ssh");
+        }
+        else if (arg == "--target")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--target requires local or ssh://HOST");
+                continue;
+            }
+            std::string_view const target(argv[++i]);
+            if (target == "local")
+            {
+                options.ssh_target.reset();
+            }
+            else if (starts_with(target, "ssh://"))
+            {
+                set_ssh_target(options, target.substr(6), "--target ssh://");
+            }
+            else
+            {
+                options.errors.emplace_back("--target must be local or ssh://HOST");
+            }
+        }
+        else if (arg == "--remote-oitctl")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--remote-oitctl requires a command path");
+                continue;
+            }
+            std::string_view const value(argv[++i]);
+            if (value.empty())
+            {
+                options.errors.emplace_back("--remote-oitctl requires a command path");
+                continue;
+            }
+            options.remote_oitctl = std::string(value);
+        }
         else if (arg == "--processes" || arg == "-n")
         {
             if (i + 1 >= argc)
@@ -108,13 +169,17 @@ std::string command_line_help()
     std::ostringstream out;
     out << "oitctl 0.1.0\n\n"
         << "Usage:\n"
-        << "  oitctl [--once|--watch] [--json] [--processes N]\n\n"
+        << "  oitctl [--once|--watch] [--json] [--processes N]\n"
+        << "  oitctl --ssh HOST [--once|--watch] [--json] [--processes N]\n\n"
         << "Options:\n"
         << "  -h, --help            Show this help text\n"
         << "  --version             Show version\n"
         << "  --once                Capture one snapshot and exit (default)\n"
         << "  --watch               Refresh in-place until interrupted\n"
         << "  --json                Render the snapshot as JSON\n"
+        << "  --ssh HOST            Attach to a remote Linux host over SSH\n"
+        << "  --target TARGET       Target selector: local or ssh://HOST\n"
+        << "  --remote-oitctl PATH  Remote oitctl command, default: oitctl\n"
         << "  -n, --processes N     Limit rendered processes, 0 means all\n"
         << "  --refresh-ms N        Watch refresh interval, minimum 100 ms\n"
         << "  --no-services         Skip service collection\n"
