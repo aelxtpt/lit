@@ -1,0 +1,189 @@
+#include "target/SshTargetBackend.hpp"
+
+#include "model/SnapshotWire.hpp"
+
+#include <cerrno>
+#include <cstring>
+#include <stdexcept>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <utility>
+
+namespace lt
+{
+namespace
+{
+
+int wait_status_to_exit_code(int status)
+{
+    if (WIFEXITED(status))
+    {
+        return WEXITSTATUS(status);
+    }
+    if (WIFSIGNALED(status))
+    {
+        return 128 + WTERMSIG(status);
+    }
+    return 1;
+}
+
+std::string first_output_line(std::string const& output)
+{
+    auto const end = output.find('\n');
+    if (end == std::string::npos)
+    {
+        return output;
+    }
+    return output.substr(0, end);
+}
+
+SshCommandResult run_ssh_capture(std::vector<std::string> const& args)
+{
+    int pipe_fds[2] = {-1, -1};
+    if (pipe(pipe_fds) != 0)
+    {
+        return {127, "failed to create ssh pipe: " + std::string(std::strerror(errno))};
+    }
+
+    pid_t const child = fork();
+    if (child == -1)
+    {
+        auto const message = "failed to fork ssh: " + std::string(std::strerror(errno));
+        close(pipe_fds[0]);
+        close(pipe_fds[1]);
+        return {127, message};
+    }
+
+    if (child == 0)
+    {
+        close(pipe_fds[0]);
+        dup2(pipe_fds[1], STDOUT_FILENO);
+        dup2(pipe_fds[1], STDERR_FILENO);
+        close(pipe_fds[1]);
+
+        std::vector<char*> argv;
+        argv.reserve(args.size() + 1);
+        for (auto const& arg : args)
+        {
+            argv.push_back(const_cast<char*>(arg.c_str()));
+        }
+        argv.push_back(nullptr);
+        execvp(argv.front(), argv.data());
+        _exit(127);
+    }
+
+    close(pipe_fds[1]);
+    std::string output;
+    char buffer[4096];
+    while (true)
+    {
+        ssize_t const bytes = read(pipe_fds[0], buffer, sizeof(buffer));
+        if (bytes > 0)
+        {
+            output.append(buffer, static_cast<std::size_t>(bytes));
+            continue;
+        }
+        if (bytes == 0)
+        {
+            break;
+        }
+        if (errno == EINTR)
+        {
+            continue;
+        }
+
+        output += "failed to read ssh output: " + std::string(std::strerror(errno));
+        break;
+    }
+    close(pipe_fds[0]);
+
+    int status = 0;
+    while (waitpid(child, &status, 0) < 0)
+    {
+        if (errno == EINTR)
+        {
+            continue;
+        }
+        return {127, "failed to wait for ssh: " + std::string(std::strerror(errno))};
+    }
+
+    return {wait_status_to_exit_code(status), std::move(output)};
+}
+
+SshCommandRunner default_runner()
+{
+    return [](std::vector<std::string> const& argv) { return run_ssh_capture(argv); };
+}
+
+} // namespace
+
+std::vector<std::string> build_ssh_snapshot_argv(std::string const& ssh_target,
+                                                 std::string const& remote_oitctl,
+                                                 SampleOptions const& options)
+{
+    std::vector<std::string> args = {
+            "ssh", ssh_target, remote_oitctl, "--once", "--snapshot-wire-v1", "--processes", "0"};
+    if (!options.collect_services)
+    {
+        args.push_back("--no-services");
+    }
+    if (!options.collect_startup)
+    {
+        args.push_back("--no-startup");
+    }
+    if (!options.collect_connections)
+    {
+        args.push_back("--no-connections");
+    }
+    return args;
+}
+
+SshTargetBackend::SshTargetBackend(std::string ssh_target, std::string remote_oitctl, SshCommandRunner runner)
+    : ssh_target_(std::move(ssh_target))
+    , remote_oitctl_(std::move(remote_oitctl))
+    , runner_(std::move(runner))
+{
+    if (!runner_)
+    {
+        runner_ = default_runner();
+    }
+}
+
+TargetIdentity SshTargetBackend::identity() const
+{
+    return TargetIdentity{TargetOs::linux, "Remote Linux", "", ssh_target_, false};
+}
+
+TargetCapabilities SshTargetBackend::capabilities() const
+{
+    TargetCapabilities capabilities;
+    capabilities.processes = true;
+    capabilities.performance = true;
+    capabilities.disks = true;
+    capabilities.services = true;
+    capabilities.startup_entries = true;
+    capabilities.connections = true;
+    return capabilities;
+}
+
+SystemSnapshot SshTargetBackend::sample(SampleOptions const& options)
+{
+    auto const argv = build_ssh_snapshot_argv(ssh_target_, remote_oitctl_, options);
+    auto const result = runner_(argv);
+    if (result.exit_code != 0)
+    {
+        throw std::runtime_error("remote OIT snapshot failed for ssh://" + ssh_target_ + " (exit " +
+                                 std::to_string(result.exit_code) + "): " + first_output_line(result.output));
+    }
+
+    std::string error;
+    auto snapshot = parse_snapshot_wire(result.output, error);
+    if (!snapshot)
+    {
+        throw std::runtime_error("remote OIT snapshot parse failed for ssh://" + ssh_target_ + ": " + error);
+    }
+
+    return *snapshot;
+}
+
+} // namespace lt

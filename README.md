@@ -81,7 +81,9 @@ Attach to a Linux host that already has `oitctl` available over SSH:
 ```
 
 Use `--remote-oitctl /path/to/oitctl` when the command is not in the remote
-login path.
+login path. The local OIT process samples the remote host through OIT's internal
+snapshot protocol and renders it locally, so this works from macOS hosts as long
+as the remote Linux host has a compatible `oitctl`.
 
 On GUI builds:
 
@@ -112,6 +114,9 @@ Some features need administrator access:
 - Accessing Linux eBPF collectors.
 
 OIT degrades gracefully when it cannot access privileged data.
+
+Remote SSH targets currently provide structured snapshot monitoring. Remote
+details and administrative actions still require local access to the target host.
 
 ## Packaging
 

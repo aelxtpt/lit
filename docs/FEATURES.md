@@ -12,6 +12,8 @@
   skip heavier collectors.
 - Capability model for platform-specific features that do not have equivalent
   semantics on every OS.
+- SSH Linux target backend that samples a remote `oitctl` through OIT's internal
+  snapshot wire protocol and renders the remote snapshot locally.
 
 ## Linux Backend
 
@@ -61,6 +63,9 @@
 
 - macOS startup plist editing needs proper plist parsing/writing before being
   exposed as an action.
+- SSH remote Linux targets are snapshot-monitoring targets today; process
+  details, service details, and administrative actions still require a local
+  backend on the target host.
 - Linux eBPF, Linux cgroup freezer, Linux-style CPU affinity, fstrim, and
   drop-caches have no direct macOS equivalent and remain capability-gated or
   return explicit unsupported results.

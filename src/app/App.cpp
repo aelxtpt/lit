@@ -1,10 +1,10 @@
 #include "app/App.hpp"
 
-#include "app/RemoteRunner.hpp"
 #include "model/SnapshotWire.hpp"
 #include "target/TargetFactory.hpp"
 
 #include <chrono>
+#include <exception>
 #include <iostream>
 #include <thread>
 
@@ -14,7 +14,8 @@ namespace lt
 App::App(int argc, char** argv)
     : options_(parse_command_line(argc, argv))
     , config_(ConfigStore().load())
-    , target_(options_.ssh_target ? nullptr : create_local_target_backend())
+    , target_(options_.ssh_target ? create_ssh_linux_target_backend(*options_.ssh_target, options_.remote_oitctl)
+                                  : create_local_target_backend())
 {
     if (options_.process_limit == 30)
     {
@@ -50,11 +51,6 @@ int App::run()
         return 0;
     }
 
-    if (options_.ssh_target)
-    {
-        return run_remote_oitctl(options_);
-    }
-
     SampleOptions sample_options;
     sample_options.collect_services = options_.include_services;
     sample_options.collect_startup = options_.include_startup;
@@ -64,15 +60,33 @@ int App::run()
     {
         while (true)
         {
-            auto const snapshot = target_->sample(sample_options);
-            std::cout << "\x1b[2J\x1b[H";
-            ui_.render(snapshot, std::cout, options_);
-            std::cout.flush();
+            try
+            {
+                auto const snapshot = target_->sample(sample_options);
+                std::cout << "\x1b[2J\x1b[H";
+                ui_.render(snapshot, std::cout, options_);
+                std::cout.flush();
+            }
+            catch (std::exception const& error)
+            {
+                std::cerr << "error: " << error.what() << "\n";
+            }
+
             std::this_thread::sleep_for(std::chrono::milliseconds(options_.refresh_ms));
         }
     }
 
-    auto const first = target_->sample(sample_options);
+    SystemSnapshot first;
+    try
+    {
+        first = target_->sample(sample_options);
+    }
+    catch (std::exception const& error)
+    {
+        std::cerr << "error: " << error.what() << "\n";
+        return 1;
+    }
+
     if (options_.snapshot_wire)
     {
         write_snapshot_wire(first, std::cout);

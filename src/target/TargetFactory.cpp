@@ -1,5 +1,7 @@
 #include "target/TargetFactory.hpp"
 
+#include "target/SshTargetBackend.hpp"
+
 #if defined(OIT_PLATFORM_LINUX)
     #include "platform/linux/LinuxBackend.hpp"
 #elif defined(OIT_PLATFORM_MACOS)
@@ -44,6 +46,11 @@ std::unique_ptr<TargetBackend> create_local_target_backend()
 #else
     return std::make_unique<UnsupportedBackend>();
 #endif
+}
+
+std::unique_ptr<TargetBackend> create_ssh_linux_target_backend(std::string ssh_target, std::string remote_oitctl)
+{
+    return std::make_unique<SshTargetBackend>(std::move(ssh_target), std::move(remote_oitctl));
 }
 
 } // namespace lt

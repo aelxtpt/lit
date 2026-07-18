@@ -1,0 +1,40 @@
+#pragma once
+
+#include "target/TargetBackend.hpp"
+
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace lt
+{
+
+struct SshCommandResult
+{
+    int exit_code = 1;
+    std::string output;
+};
+
+using SshCommandRunner = std::function<SshCommandResult(std::vector<std::string> const& argv)>;
+
+[[nodiscard]] std::vector<std::string>
+build_ssh_snapshot_argv(std::string const& ssh_target,
+                        std::string const& remote_oitctl,
+                        SampleOptions const& options);
+
+class SshTargetBackend final : public TargetBackend
+{
+public:
+    SshTargetBackend(std::string ssh_target, std::string remote_oitctl, SshCommandRunner runner = {});
+
+    [[nodiscard]] TargetIdentity identity() const override;
+    [[nodiscard]] TargetCapabilities capabilities() const override;
+    [[nodiscard]] SystemSnapshot sample(SampleOptions const& options) override;
+
+private:
+    std::string ssh_target_;
+    std::string remote_oitctl_;
+    SshCommandRunner runner_;
+};
+
+} // namespace lt

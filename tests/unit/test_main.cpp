@@ -14,6 +14,7 @@ void mac_launchd_tests(std::vector<Case>& cases);
 void procfs_tests(std::vector<Case>& cases);
 void severity_tests(std::vector<Case>& cases);
 void snapshot_wire_tests(std::vector<Case>& cases);
+void ssh_target_backend_tests(std::vector<Case>& cases);
 void startup_tests(std::vector<Case>& cases);
 void systemd_tests(std::vector<Case>& cases);
 } // namespace lt::test
@@ -27,6 +28,7 @@ int main()
     lt::test::gui_hostname_resolver_tests(cases);
     lt::test::severity_tests(cases);
     lt::test::snapshot_wire_tests(cases);
+    lt::test::ssh_target_backend_tests(cases);
 #if defined(OIT_PLATFORM_MACOS)
     lt::test::mac_disk_actions_tests(cases);
     lt::test::mac_launchd_tests(cases);

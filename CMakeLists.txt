@@ -32,6 +32,7 @@ set(OIT_COMMON_SOURCES
   src/model/SnapshotWire.cpp
   src/target/TargetBackend.cpp
   src/target/TargetFactory.cpp
+  src/target/SshTargetBackend.cpp
   src/ui/Theme.cpp
   src/ui/UiRoot.cpp)
 
@@ -289,7 +290,8 @@ if(OIT_BUILD_TESTS)
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
     tests/unit/test_severity.cpp
-    tests/unit/test_snapshot_wire.cpp)
+    tests/unit/test_snapshot_wire.cpp
+    tests/unit/test_ssh_target_backend.cpp)
 
   if(OIT_PLATFORM_LINUX)
     list(APPEND OIT_TEST_SOURCES
@@ -457,6 +459,8 @@ if(OIT_CLANG_FORMAT)
     src/target/TargetBackend.hpp
     src/target/TargetFactory.cpp
     src/target/TargetFactory.hpp
+    src/target/SshTargetBackend.cpp
+    src/target/SshTargetBackend.hpp
     src/ui/Icons.hpp
     src/ui/Tables.hpp
     src/ui/Theme.cpp
@@ -477,6 +481,7 @@ if(OIT_CLANG_FORMAT)
     tests/unit/test_procfs.cpp
     tests/unit/test_severity.cpp
     tests/unit/test_snapshot_wire.cpp
+    tests/unit/test_ssh_target_backend.cpp
     tests/unit/test_startup.cpp
     tests/unit/test_systemd.cpp)
 
