@@ -54,6 +54,8 @@
   uptime when permitted, OS version, and kernel version.
 - GPU inventory and current utilization from IOKit `IOAccelerator`
   performance statistics when exposed by the driver.
+- Power-source temperature sensors through IOPowerSources when the hardware
+  reports them.
 - Disk action support for filesystem sync; Linux-specific fstrim and
   drop-caches actions return explicit unsupported results.
 - launchd user service inventory through `launchctl list`, with safe
@@ -71,8 +73,8 @@
 - Linux eBPF, Linux cgroup freezer, Linux-style CPU affinity, fstrim, and
   drop-caches have no direct macOS equivalent and remain capability-gated or
   return explicit unsupported results.
-- macOS thermal sensors and deeper GPU telemetry require additional IOKit/SMC
-  collectors.
+- macOS SoC thermal sensors and deeper GPU telemetry require additional
+  IOKit/SMC collectors.
 
 ## Packaging
 

@@ -4,6 +4,7 @@
 #include "platform/macos/MacDiskActions.hpp"
 #include "platform/macos/MacGpu.hpp"
 #include "platform/macos/MacLaunchd.hpp"
+#include "platform/macos/MacSensors.hpp"
 
 #include <algorithm>
 #include <arpa/inet.h>
@@ -514,6 +515,7 @@ TargetCapabilities LocalMacBackend::capabilities() const
     capabilities.startup_actions = true;
     capabilities.connections = true;
     capabilities.gpus = true;
+    capabilities.sensors = true;
     return capabilities;
 }
 
@@ -705,6 +707,7 @@ PerformanceSnapshot LocalMacBackend::read_performance() const
     snapshot.distro = "macOS " + macos_version();
     snapshot.uptime = read_uptime();
     snapshot.gpus = MacGpuProvider().read_gpus();
+    snapshot.sensors = MacSensorsProvider().read_sensors();
     return snapshot;
 }
 

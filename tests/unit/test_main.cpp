@@ -13,6 +13,7 @@ void gui_target_tests(std::vector<Case>& cases);
 void mac_disk_actions_tests(std::vector<Case>& cases);
 void mac_gpu_tests(std::vector<Case>& cases);
 void mac_launchd_tests(std::vector<Case>& cases);
+void mac_sensors_tests(std::vector<Case>& cases);
 void procfs_tests(std::vector<Case>& cases);
 void severity_tests(std::vector<Case>& cases);
 void snapshot_wire_tests(std::vector<Case>& cases);
@@ -36,6 +37,7 @@ int main()
     lt::test::mac_disk_actions_tests(cases);
     lt::test::mac_gpu_tests(cases);
     lt::test::mac_launchd_tests(cases);
+    lt::test::mac_sensors_tests(cases);
 #endif
 #if defined(OIT_PLATFORM_LINUX)
     lt::test::actions_tests(cases);
