@@ -395,6 +395,11 @@ if(OIT_CLANG_FORMAT)
     src/gui/GuiHostnameResolver.hpp
     src/gui/GuiWorkers.cpp
     src/gui/GuiWorkers.hpp
+    src/gui/sections/GuiStateConnectionsInfoSettings.inc
+    src/gui/sections/GuiStateDisks.inc
+    src/gui/sections/GuiStateModals.inc
+    src/gui/sections/GuiStateProcesses.inc
+    src/gui/sections/GuiStateServicesStartup.inc
     src/gui/main_gui.cpp
     src/gui/UiKit.cpp
     src/gui/UiKit.hpp
