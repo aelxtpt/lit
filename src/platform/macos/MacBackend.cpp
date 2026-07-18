@@ -2,6 +2,7 @@
 
 #include "core/Severity.hpp"
 #include "platform/macos/MacDiskActions.hpp"
+#include "platform/macos/MacGpu.hpp"
 #include "platform/macos/MacLaunchd.hpp"
 
 #include <algorithm>
@@ -512,6 +513,7 @@ TargetCapabilities LocalMacBackend::capabilities() const
     capabilities.startup_entries = true;
     capabilities.startup_actions = true;
     capabilities.connections = true;
+    capabilities.gpus = true;
     return capabilities;
 }
 
@@ -702,6 +704,7 @@ PerformanceSnapshot LocalMacBackend::read_performance() const
     }
     snapshot.distro = "macOS " + macos_version();
     snapshot.uptime = read_uptime();
+    snapshot.gpus = MacGpuProvider().read_gpus();
     return snapshot;
 }
 

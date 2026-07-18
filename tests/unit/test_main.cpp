@@ -11,6 +11,7 @@ void gui_disk_usage_tests(std::vector<Case>& cases);
 void gui_hostname_resolver_tests(std::vector<Case>& cases);
 void gui_target_tests(std::vector<Case>& cases);
 void mac_disk_actions_tests(std::vector<Case>& cases);
+void mac_gpu_tests(std::vector<Case>& cases);
 void mac_launchd_tests(std::vector<Case>& cases);
 void procfs_tests(std::vector<Case>& cases);
 void severity_tests(std::vector<Case>& cases);
@@ -33,6 +34,7 @@ int main()
     lt::test::ssh_target_backend_tests(cases);
 #if defined(OIT_PLATFORM_MACOS)
     lt::test::mac_disk_actions_tests(cases);
+    lt::test::mac_gpu_tests(cases);
     lt::test::mac_launchd_tests(cases);
 #endif
 #if defined(OIT_PLATFORM_LINUX)

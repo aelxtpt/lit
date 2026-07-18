@@ -14,8 +14,8 @@ GUI target is available.
   signals, priority changes, performance, launchd inventory and safe
   start/stop/restart/enable/disable actions, startup plist inventory and
   launchd enable/disable actions, validated plist editing for editable startup
-  entries, mounts, network interfaces, and socket inventory, plus filesystem
-  sync for disk actions. Linux-only
+  entries, mounts, network interfaces, socket inventory, and IOKit GPU
+  inventory/utilization, plus filesystem sync for disk actions. Linux-only
   concepts such as cgroup freezer, Linux eBPF collectors, and Linux-style CPU
   affinity are reported as unsupported capabilities.
 

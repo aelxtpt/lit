@@ -162,6 +162,7 @@ elseif(OIT_PLATFORM_MACOS)
   list(APPEND OIT_PLATFORM_SOURCES
     src/platform/macos/MacBackend.cpp
     src/platform/macos/MacDiskActions.cpp
+    src/platform/macos/MacGpu.cpp
     src/platform/macos/MacLaunchd.cpp)
 endif()
 
@@ -200,6 +201,9 @@ if(OIT_PLATFORM_LINUX)
   endif()
 elseif(OIT_PLATFORM_MACOS)
   target_compile_definitions(oit_core PUBLIC OIT_PLATFORM_MACOS=1)
+  target_link_libraries(oit_core PUBLIC
+    "-framework CoreFoundation"
+    "-framework IOKit")
 else()
   target_compile_definitions(oit_core PUBLIC OIT_PLATFORM_UNSUPPORTED=1)
 endif()
@@ -322,6 +326,7 @@ if(OIT_BUILD_TESTS)
   if(OIT_PLATFORM_MACOS)
     list(APPEND OIT_TEST_SOURCES
       tests/unit/test_mac_disk_actions.cpp
+      tests/unit/test_mac_gpu.cpp
       tests/unit/test_mac_launchd.cpp)
   endif()
 
@@ -469,6 +474,8 @@ if(OIT_CLANG_FORMAT)
     src/platform/macos/MacBackend.hpp
     src/platform/macos/MacDiskActions.cpp
     src/platform/macos/MacDiskActions.hpp
+    src/platform/macos/MacGpu.cpp
+    src/platform/macos/MacGpu.hpp
     src/platform/macos/MacLaunchd.cpp
     src/platform/macos/MacLaunchd.hpp
     src/target/TargetBackend.cpp

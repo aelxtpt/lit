@@ -52,6 +52,8 @@
 - Performance snapshot from Mach, `sysctl`, `getmntinfo`, and `getifaddrs`:
   CPU, load, memory, swap, mounts, disk placeholders, network interfaces,
   uptime when permitted, OS version, and kernel version.
+- GPU inventory and current utilization from IOKit `IOAccelerator`
+  performance statistics when exposed by the driver.
 - Disk action support for filesystem sync; Linux-specific fstrim and
   drop-caches actions return explicit unsupported results.
 - launchd user service inventory through `launchctl list`, with safe
@@ -69,7 +71,8 @@
 - Linux eBPF, Linux cgroup freezer, Linux-style CPU affinity, fstrim, and
   drop-caches have no direct macOS equivalent and remain capability-gated or
   return explicit unsupported results.
-- macOS sensors and GPU telemetry require a separate IOKit/SMC-oriented backend.
+- macOS thermal sensors and deeper GPU telemetry require additional IOKit/SMC
+  collectors.
 
 ## Packaging
 
