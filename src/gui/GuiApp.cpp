@@ -207,6 +207,39 @@ SDL_Surface* load_oit_window_icon()
     return nullptr;
 }
 
+std::vector<std::filesystem::path> font_candidate_paths()
+{
+    std::vector<std::filesystem::path> paths = {
+            "/usr/share/fonts/jetbrains-mono-nerd-fonts/JetBrainsMonoNerdFont-Regular.ttf",
+            "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
+            "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf",
+    };
+
+#if defined(OIT_PLATFORM_MACOS)
+    paths.emplace_back("/System/Library/Fonts/SFNSMono.ttf");
+    paths.emplace_back("/System/Library/Fonts/Monaco.ttf");
+#endif
+
+    return paths;
+}
+
+void load_ui_font(ImGuiIO& io, float ui_scale)
+{
+    for (auto const& path : font_candidate_paths())
+    {
+        std::error_code error;
+        if (!std::filesystem::exists(path, error))
+        {
+            continue;
+        }
+
+        io.Fonts->AddFontFromFileTTF(path.string().c_str(), 15.0F * ui_scale);
+        return;
+    }
+
+    io.Fonts->AddFontDefault();
+}
+
 #if defined(OIT_PLATFORM_LINUX)
 void append_env_assignment(std::vector<std::string>& args, char const* name)
 {
@@ -2722,13 +2755,7 @@ int GuiState::run()
     io.ConfigDpiScaleFonts = false;
     io.ConfigDpiScaleViewports = false;
 
-    io.Fonts->AddFontFromFileTTF("/usr/share/fonts/jetbrains-mono-nerd-fonts/"
-                                 "JetBrainsMonoNerdFont-Regular.ttf",
-                                 15.0F * ui_scale);
-    if (io.Fonts->Fonts.empty())
-    {
-        io.Fonts->AddFontDefault();
-    }
+    load_ui_font(io, ui_scale);
 
     ImGui_ImplSDL3_InitForVulkan(window);
     ImGui_ImplVulkan_InitInfo init_info = {};
