@@ -159,7 +159,8 @@ if(OIT_PLATFORM_LINUX)
     src/platform/linux/Systemd.cpp)
 elseif(OIT_PLATFORM_MACOS)
   list(APPEND OIT_PLATFORM_SOURCES
-    src/platform/macos/MacBackend.cpp)
+    src/platform/macos/MacBackend.cpp
+    src/platform/macos/MacLaunchd.cpp)
 endif()
 
 add_library(oit_core
@@ -295,6 +296,11 @@ if(OIT_BUILD_TESTS)
       tests/unit/test_procfs.cpp
       tests/unit/test_startup.cpp
       tests/unit/test_systemd.cpp)
+  endif()
+
+  if(OIT_PLATFORM_MACOS)
+    list(APPEND OIT_TEST_SOURCES
+      tests/unit/test_mac_launchd.cpp)
   endif()
 
   add_executable(oit-tests ${OIT_TEST_SOURCES})
@@ -437,6 +443,8 @@ if(OIT_CLANG_FORMAT)
     src/platform/linux/Systemd.hpp
     src/platform/macos/MacBackend.cpp
     src/platform/macos/MacBackend.hpp
+    src/platform/macos/MacLaunchd.cpp
+    src/platform/macos/MacLaunchd.hpp
     src/target/TargetBackend.cpp
     src/target/TargetBackend.hpp
     src/target/TargetFactory.cpp
@@ -455,6 +463,7 @@ if(OIT_CLANG_FORMAT)
     tests/unit/test_desktop_entries.cpp
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
+    tests/unit/test_mac_launchd.cpp
     tests/unit/test_main.cpp
     tests/unit/test_procfs.cpp
     tests/unit/test_severity.cpp

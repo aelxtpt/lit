@@ -177,14 +177,14 @@ private:
 
 enum class StartupAction
 {
-    enable_desktop,
-    disable_desktop,
-    save_desktop,
+    enable,
+    disable,
+    save,
 };
 
 struct StartupActionRequest
 {
-    StartupAction action = StartupAction::enable_desktop;
+    StartupAction action = StartupAction::enable;
     std::string path;
     std::string content;
 };

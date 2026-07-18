@@ -49,16 +49,14 @@
 - Performance snapshot from Mach, `sysctl`, `getmntinfo`, and `getifaddrs`:
   CPU, load, memory, swap, mounts, disk placeholders, network interfaces,
   uptime when permitted, OS version, and kernel version.
-- launchd user service inventory through `launchctl list`.
+- launchd user service inventory through `launchctl list`, with safe
+  start/stop/restart/reload/enable/disable actions through `launchctl`.
 - Startup inventory from system and user LaunchAgent/LaunchDaemon plist
-  directories.
+  directories, with launchd enable/disable actions for plist labels.
 - Socket inventory with process ownership through `libproc` fd inspection.
 
 ## Known Parity Gaps
 
-- macOS GUI build is still gated off while the GUI action workers are migrated
-  from Linux concrete providers to `TargetBackend`.
-- macOS service actions need a launchd-safe action layer before being exposed.
 - macOS startup plist editing needs proper plist parsing/writing before being
   exposed as an action.
 - Linux eBPF, Linux cgroup freezer, and Linux-style CPU affinity have no direct

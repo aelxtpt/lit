@@ -105,7 +105,7 @@ void GuiState::draw_startup_edit_modal()
         if (ImGui::Button("Save File", ImVec2(140.0F, 0.0F)))
         {
             startup_action_worker_.request(StartupActionRequest{
-                    StartupAction::save_desktop, requested_startup_edit_path_, requested_startup_edit_text_});
+                    StartupAction::save, requested_startup_edit_path_, requested_startup_edit_text_});
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndDisabled();
@@ -789,4 +789,3 @@ void GuiState::draw_process_properties_modal()
 
     ImGui::End();
 }
-

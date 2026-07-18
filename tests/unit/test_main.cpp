@@ -9,6 +9,7 @@ void config_tests(std::vector<Case>& cases);
 void desktop_entries_tests(std::vector<Case>& cases);
 void gui_disk_usage_tests(std::vector<Case>& cases);
 void gui_hostname_resolver_tests(std::vector<Case>& cases);
+void mac_launchd_tests(std::vector<Case>& cases);
 void procfs_tests(std::vector<Case>& cases);
 void severity_tests(std::vector<Case>& cases);
 void startup_tests(std::vector<Case>& cases);
@@ -23,6 +24,9 @@ int main()
     lt::test::gui_disk_usage_tests(cases);
     lt::test::gui_hostname_resolver_tests(cases);
     lt::test::severity_tests(cases);
+#if defined(OIT_PLATFORM_MACOS)
+    lt::test::mac_launchd_tests(cases);
+#endif
 #if defined(OIT_PLATFORM_LINUX)
     lt::test::actions_tests(cases);
     lt::test::bpf_tests(cases);

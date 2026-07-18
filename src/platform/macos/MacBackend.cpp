@@ -1,6 +1,7 @@
 #include "platform/macos/MacBackend.hpp"
 
 #include "core/Severity.hpp"
+#include "platform/macos/MacLaunchd.hpp"
 
 #include <algorithm>
 #include <arpa/inet.h>
@@ -486,26 +487,6 @@ std::string pid_label(Pid pid)
     return "PID " + std::to_string(pid);
 }
 
-bool safe_launchd_label(std::string_view value)
-{
-    if (value.empty())
-    {
-        return false;
-    }
-
-    for (char const c : value)
-    {
-        bool const ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
-                        c == '-' || c == '.';
-        if (!ok)
-        {
-            return false;
-        }
-    }
-
-    return true;
-}
-
 } // namespace
 
 TargetIdentity LocalMacBackend::identity() const
@@ -525,7 +506,9 @@ TargetCapabilities LocalMacBackend::capabilities() const
     capabilities.performance = true;
     capabilities.disks = true;
     capabilities.services = true;
+    capabilities.service_actions = true;
     capabilities.startup_entries = true;
+    capabilities.startup_actions = true;
     capabilities.connections = true;
     return capabilities;
 }
@@ -805,7 +788,7 @@ std::vector<ServiceUnit> LocalMacBackend::list_launchd_units() const
         {
             ServiceUnit unit;
             unit.name = entry.name;
-            unit.scope = entry.source.ends_with("-user") ? "user" : "system";
+            unit.scope = launchd_scope_for_plist_path(entry.path);
             unit.kind = "launchd";
             unit.load_state = "plist";
             unit.active_state = "unknown";
@@ -849,7 +832,8 @@ std::vector<StartupEntry> LocalMacBackend::list_startup_entries() const
             startup.source = source;
             startup.kind = "launchd-plist";
             startup.path = entry.path().string();
-            startup.command = "launchctl bootstrap " + source + " " + startup.path;
+            auto const scope = launchd_scope_for_plist_path(startup.path);
+            startup.command = "launchctl bootstrap " + launchd_domain_for_scope(scope) + " " + startup.path;
             startup.enabled = true;
             entries.push_back(std::move(startup));
         }
@@ -1012,19 +996,29 @@ ServiceDetails LocalMacBackend::read_service_details(UnitName const& name, std::
     details.scope = std::move(scope);
     details.description = name;
     details.load_state = "loaded";
-    if (!safe_launchd_label(name))
+    if (!is_safe_launchd_label(name))
     {
         details.status_lines.push_back("refusing unsafe launchd label");
         return details;
     }
 
-    details.status_lines = run_command_lines("/bin/launchctl print gui/$(id -u)/" + name + " 2>&1");
+    details.status_lines = run_command_lines("/bin/launchctl print " + launchd_target(details.scope, name) + " 2>&1");
     if (details.status_lines.empty())
     {
         details.status_lines.push_back("launchd details are unavailable for " + name);
     }
 
     return details;
+}
+
+ActionResult LocalMacBackend::run_service_action(TargetServiceActionRequest const& request) const
+{
+    return run_launchd_service_action(request);
+}
+
+ActionResult LocalMacBackend::run_startup_action(TargetStartupActionRequest const& request) const
+{
+    return run_launchd_startup_action(request);
 }
 
 ActionResult LocalMacBackend::send_signal(Pid pid, int signal, char const* name) const

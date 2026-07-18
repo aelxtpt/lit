@@ -613,19 +613,20 @@ void GuiState::draw_selected_startup_panel(ImVec2 size)
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::BeginDisabled(entry->kind != "desktop" || startup_action_worker_.status().running);
+    bool const can_toggle_startup = entry->kind == "desktop" || entry->kind == "launchd-plist";
+    ImGui::BeginDisabled(!can_toggle_startup || startup_action_worker_.status().running);
     if (entry->enabled)
     {
         if (ImGui::Button("Disable"))
         {
-            startup_action_worker_.request(StartupActionRequest{StartupAction::disable_desktop, entry->path, ""});
+            startup_action_worker_.request(StartupActionRequest{StartupAction::disable, entry->path, ""});
         }
     }
     else
     {
         if (ImGui::Button("Enable"))
         {
-            startup_action_worker_.request(StartupActionRequest{StartupAction::enable_desktop, entry->path, ""});
+            startup_action_worker_.request(StartupActionRequest{StartupAction::enable, entry->path, ""});
         }
     }
     ImGui::EndDisabled();
@@ -695,6 +696,11 @@ void GuiState::draw_selected_startup_panel(ImVec2 size)
         ImGui::SeparatorText("Desktop autostart");
         ImGui::TextDisabled("Enable/Disable toggles Hidden=true in the desktop file.");
     }
+    else if (entry->kind == "launchd-plist")
+    {
+        ImGui::SeparatorText("launchd");
+        ImGui::TextDisabled("Enable/Disable toggles launchd's disabled state for this plist label.");
+    }
     else if (entry->kind == "cron")
     {
         ImGui::SeparatorText("Cron");
@@ -748,6 +754,7 @@ void GuiState::draw_startup()
 
     std::size_t desktop_count = 0;
     std::size_t systemd_count = 0;
+    std::size_t launchd_count = 0;
     std::size_t cron_count = 0;
     std::size_t hidden_count = 0;
     std::size_t duplicate_count = 0;
@@ -760,6 +767,10 @@ void GuiState::draw_startup()
         else if (entry.kind == "systemd-unit")
         {
             ++systemd_count;
+        }
+        else if (entry.kind == "launchd-plist")
+        {
+            ++launchd_count;
         }
         else if (entry.kind == "cron")
         {
@@ -775,11 +786,12 @@ void GuiState::draw_startup()
         }
     }
     ImGui::TextDisabled("Showing %zu of %zu startup entries | desktop %zu | "
-                        "systemd %zu | cron %zu | hidden %zu | duplicate %zu",
+                        "systemd %zu | launchd %zu | cron %zu | hidden %zu | duplicate %zu",
                         visible_entries.size(),
                         snapshot_.startup_entries.size(),
                         desktop_count,
                         systemd_count,
+                        launchd_count,
                         cron_count,
                         hidden_count,
                         duplicate_count);
@@ -823,4 +835,3 @@ void GuiState::draw_startup()
         draw_selected_startup_panel(ImVec2(0.0F, panel_height));
     }
 }
-

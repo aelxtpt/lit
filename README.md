@@ -11,8 +11,10 @@ GUI target is available.
 - Linux: local backend with process, performance, systemd, startup, network,
   disk, sensor, GPU, action, and optional eBPF collectors.
 - macOS: local backend foundation with processes, process details, process
-  signals, priority changes, performance, launchd inventory, startup plist
-  inventory, mounts, network interfaces, and socket inventory. Linux-only
+  signals, priority changes, performance, launchd inventory and safe
+  start/stop/restart/enable/disable actions, startup plist inventory and
+  launchd enable/disable actions, mounts, network interfaces, and socket
+  inventory. Linux-only
   concepts such as cgroup freezer, Linux eBPF collectors, and Linux-style CPU
   affinity are reported as unsupported capabilities.
 
@@ -24,8 +26,7 @@ GUI target is available.
   platform-specific controls.
 - System overview with CPU, memory, load, uptime, kernel, OS release, sensors,
   GPUs, disks, and network interfaces where supported.
-- Service inventory and actions through systemd on Linux and launchd inventory
-  on macOS.
+- Service inventory and actions through systemd on Linux and launchd on macOS.
 - Startup inventory for XDG autostart, systemd startup units, cron reboot
   entries, and macOS LaunchAgent/LaunchDaemon plists.
 - Network connection inventory with process ownership where supported.

@@ -75,11 +75,11 @@ TargetStartupAction target_startup_action(StartupAction action)
 {
     switch (action)
     {
-        case StartupAction::enable_desktop:
+        case StartupAction::enable:
             return TargetStartupAction::enable;
-        case StartupAction::disable_desktop:
+        case StartupAction::disable:
             return TargetStartupAction::disable;
-        case StartupAction::save_desktop:
+        case StartupAction::save:
             return TargetStartupAction::save;
     }
 
