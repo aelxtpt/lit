@@ -206,10 +206,29 @@ oit_apply_warnings(oitctl)
 
 option(OIT_BUILD_GUI "Build Dear ImGui SDL3/Vulkan GUI" ON)
 set(OIT_GUI_TARGET_BUILT OFF)
-if(OIT_PLATFORM_LINUX
+set(OIT_GUI_PLATFORM_SUPPORTED OFF)
+if(OIT_PLATFORM_LINUX OR OIT_PLATFORM_MACOS)
+  set(OIT_GUI_PLATFORM_SUPPORTED ON)
+endif()
+
+set(OIT_GUI_SDL_TARGET)
+if(TARGET PkgConfig::SDL3)
+  set(OIT_GUI_SDL_TARGET PkgConfig::SDL3)
+elseif(TARGET SDL3::SDL3)
+  set(OIT_GUI_SDL_TARGET SDL3::SDL3)
+endif()
+
+set(OIT_GUI_VULKAN_TARGET)
+if(TARGET PkgConfig::VULKAN)
+  set(OIT_GUI_VULKAN_TARGET PkgConfig::VULKAN)
+elseif(TARGET Vulkan::Vulkan)
+  set(OIT_GUI_VULKAN_TARGET Vulkan::Vulkan)
+endif()
+
+if(OIT_GUI_PLATFORM_SUPPORTED
     AND OIT_BUILD_GUI
-    AND TARGET PkgConfig::SDL3
-    AND TARGET PkgConfig::VULKAN
+    AND OIT_GUI_SDL_TARGET
+    AND OIT_GUI_VULKAN_TARGET
     AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui/imgui.h"
     AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/implot/implot.h")
   add_library(imgui_vendor STATIC
@@ -229,7 +248,9 @@ if(OIT_PLATFORM_LINUX
     third_party/implot)
   target_compile_features(imgui_vendor PUBLIC cxx_std_23)
   target_compile_options(imgui_vendor PRIVATE -w)
-  target_link_libraries(imgui_vendor PUBLIC PkgConfig::SDL3 PkgConfig::VULKAN)
+  target_link_libraries(imgui_vendor PUBLIC
+    ${OIT_GUI_SDL_TARGET}
+    ${OIT_GUI_VULKAN_TARGET})
 
   add_executable(oit-gui
     src/gui/main_gui.cpp
@@ -246,7 +267,7 @@ if(OIT_PLATFORM_LINUX
   install(TARGETS oit-gui RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
   set(OIT_GUI_TARGET_BUILT ON)
 else()
-  message(STATUS "GUI build disabled, unsupported on this platform, or missing SDL3/Vulkan/Dear ImGui/ImPlot dependencies.")
+  message(STATUS "GUI build disabled or missing SDL3/Vulkan/Dear ImGui/ImPlot dependencies.")
 endif()
 
 option(OIT_BUILD_TESTS "Build unit tests" ON)

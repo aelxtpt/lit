@@ -42,7 +42,8 @@ GUI target is available.
 - A C++23 compiler.
 - Ninja, recommended.
 - pkg-config on Linux.
-- SDL3 and Vulkan development packages for the Linux GUI.
+- SDL3 and Vulkan development packages for the GUI. On macOS this usually means
+  SDL3 plus a Vulkan SDK or MoltenVK installation discoverable by CMake.
 - systemd and libudev development packages on Linux for richer integration.
 - libbpf, clang, bpftool, and kernel BTF for Linux eBPF collectors.
 - Polkit on Linux for privileged GUI launch and administrative actions.
@@ -69,13 +70,14 @@ ccache wrapper without write access to its temporary directory.
 ./build/oitctl --once --json
 ```
 
-On Linux GUI builds:
+On GUI builds:
 
 ```sh
 ./build/oit-gui
 ```
 
-The Linux GUI requests elevation with Polkit when needed. Running unprivileged
+The Linux GUI requests elevation with Polkit when needed. macOS GUI builds run
+without Polkit relaunch. Running unprivileged
 still works, but kernel-restricted fields and administrative actions may be
 unavailable.
 

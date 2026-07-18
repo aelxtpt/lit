@@ -32,6 +32,9 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#if defined(OIT_PLATFORM_MACOS)
+    #include <mach-o/dyld.h>
+#endif
 #include <mutex>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -138,6 +141,26 @@ constexpr char const* kAppFullName = "OIT - OS Internals Toolkit";
 
 std::optional<std::string> current_executable_path()
 {
+#if defined(OIT_PLATFORM_MACOS)
+    uint32_t size = 1024;
+    std::vector<char> buffer(size);
+    if (_NSGetExecutablePath(buffer.data(), &size) != 0)
+    {
+        buffer.assign(size, '\0');
+    }
+    if (buffer.empty() || _NSGetExecutablePath(buffer.data(), &size) != 0)
+    {
+        return std::nullopt;
+    }
+
+    std::error_code error;
+    auto const canonical = std::filesystem::weakly_canonical(buffer.data(), error);
+    if (!error)
+    {
+        return canonical.string();
+    }
+    return std::string(buffer.data());
+#else
     std::error_code error;
     auto const path = std::filesystem::read_symlink("/proc/self/exe", error);
     if (error)
@@ -145,6 +168,7 @@ std::optional<std::string> current_executable_path()
         return std::nullopt;
     }
     return path.string();
+#endif
 }
 
 std::vector<std::filesystem::path> icon_candidate_paths()
@@ -184,6 +208,7 @@ SDL_Surface* load_oit_window_icon()
     return nullptr;
 }
 
+#if defined(OIT_PLATFORM_LINUX)
 void append_env_assignment(std::vector<std::string>& args, char const* name)
 {
     char const* value = std::getenv(name);
@@ -217,9 +242,11 @@ int wait_status_to_exit_code(int status)
     }
     return 1;
 }
+#endif
 
 std::optional<int> relaunch_as_root()
 {
+#if defined(OIT_PLATFORM_LINUX)
     if (running_as_root() || env_enabled("OIT_NO_ELEVATE") || env_enabled("OIT_ELEVATION_ATTEMPTED"))
     {
         return std::nullopt;
@@ -288,6 +315,9 @@ std::optional<int> relaunch_as_root()
         return std::nullopt;
     }
     return 0;
+#else
+    return std::nullopt;
+#endif
 }
 
 void setup_vulkan(ImVector<char const*> instance_extensions)
