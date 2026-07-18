@@ -102,8 +102,8 @@ void quotes_remote_snapshot_argv()
 void samples_remote_snapshot()
 {
     std::vector<std::string> captured;
-    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
-        captured = argv;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
         return SshCommandResult{0, snapshot_wire_text(remote_snapshot())};
     });
 
@@ -121,7 +121,7 @@ void samples_remote_snapshot()
 
 void advertises_remote_linux_capabilities()
 {
-    SshTargetBackend backend("user@host", "oitctl", [](std::vector<std::string> const&) {
+    SshTargetBackend backend("user@host", "oitctl", [](SshCommandRequest const&) {
         return SshCommandResult{0, snapshot_wire_text(remote_snapshot())};
     });
 
@@ -131,6 +131,7 @@ void advertises_remote_linux_capabilities()
     require(capabilities.process_cpu_affinity, "ssh target should advertise process affinity");
     require(capabilities.disk_actions, "ssh target should advertise disk actions");
     require(capabilities.service_actions, "ssh target should advertise service actions");
+    require(capabilities.service_overrides, "ssh target should advertise service overrides");
     require(capabilities.bpf_events, "ssh target should advertise bpf event snapshots");
     require(capabilities.sensors, "ssh target should advertise sensor snapshots");
     require(capabilities.gpus, "ssh target should advertise gpu snapshots");
@@ -139,8 +140,8 @@ void advertises_remote_linux_capabilities()
 void reads_process_details_from_snapshot()
 {
     std::vector<std::string> captured;
-    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
-        captured = argv;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
         return SshCommandResult{0, snapshot_wire_text(remote_details_snapshot())};
     });
 
@@ -162,8 +163,8 @@ void reads_process_details_from_snapshot()
 void reads_service_details_from_snapshot()
 {
     std::vector<std::string> captured;
-    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
-        captured = argv;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
         return SshCommandResult{0, snapshot_wire_text(remote_snapshot())};
     });
 
@@ -184,8 +185,8 @@ void reads_service_details_from_snapshot()
 void runs_remote_process_action()
 {
     std::vector<std::string> captured;
-    SshTargetBackend backend("user@host", "/opt/oit/oitctl", [&](std::vector<std::string> const& argv) {
-        captured = argv;
+    SshTargetBackend backend("user@host", "/opt/oit/oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
         return SshCommandResult{0, "SIGTERM sent to PID 100\n"};
     });
 
@@ -210,8 +211,8 @@ void runs_remote_process_action()
 void runs_remote_service_action()
 {
     std::vector<std::string> captured;
-    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
-        captured = argv;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
         return SshCommandResult{0, "service restarted\n"};
     });
 
@@ -233,11 +234,44 @@ void runs_remote_service_action()
     require(result.message.find("service restarted") != std::string::npos, "remote service action message mismatch");
 }
 
+void writes_remote_service_override()
+{
+    std::vector<std::string> captured;
+    std::string captured_input;
+    bool captured_pipe_stdin = false;
+    SshTargetBackend backend("user@host", "/opt/OIT Tools/oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
+        captured_input = request.input;
+        captured_pipe_stdin = request.pipe_stdin;
+        return SshCommandResult{0, "override saved for system unit ssh.service\n"};
+    });
+
+    auto const content = "[Service]\nNice=5\n";
+    auto const result = backend.write_service_override("ssh.service", "system", content);
+
+    std::vector<std::string> const expected = {"ssh",
+                                               "user@host",
+                                               "'/opt/OIT Tools/oitctl'",
+                                               "--remote-action-v1",
+                                               "service-override",
+                                               "write",
+                                               "--unit",
+                                               "ssh.service",
+                                               "--scope",
+                                               "system",
+                                               "--stdin"};
+    require(captured == expected, "remote service override argv mismatch");
+    require(captured_input == content, "remote service override stdin mismatch");
+    require(captured_pipe_stdin, "remote service override should pipe stdin");
+    require(result.ok, "remote service override should succeed");
+    require(result.message.find("override saved") != std::string::npos, "remote service override message mismatch");
+}
+
 void quotes_remote_service_action_arguments()
 {
     std::vector<std::string> captured;
-    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
-        captured = argv;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
         return SshCommandResult{1, "refusing unsafe unit name\n"};
     });
 
@@ -252,8 +286,8 @@ void quotes_remote_service_action_arguments()
 void reports_remote_action_failures()
 {
     std::vector<std::string> captured;
-    SshTargetBackend backend("user@host", "oitctl", [&](std::vector<std::string> const& argv) {
-        captured = argv;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        captured = request.argv;
         return SshCommandResult{1, "drop caches failed\n"};
     });
 
@@ -268,7 +302,7 @@ void reports_remote_action_failures()
 
 void reports_remote_failures()
 {
-    SshTargetBackend backend("user@host", "oitctl", [](std::vector<std::string> const&) {
+    SshTargetBackend backend("user@host", "oitctl", [](SshCommandRequest const&) {
         return SshCommandResult{255, "ssh: connect failed\n"};
     });
 
@@ -298,6 +332,7 @@ void ssh_target_backend_tests(std::vector<Case>& cases)
     cases.push_back({"ssh target reads service details from snapshot", reads_service_details_from_snapshot});
     cases.push_back({"ssh target runs remote process action", runs_remote_process_action});
     cases.push_back({"ssh target runs remote service action", runs_remote_service_action});
+    cases.push_back({"ssh target writes remote service override", writes_remote_service_override});
     cases.push_back({"ssh target quotes remote service action arguments", quotes_remote_service_action_arguments});
     cases.push_back({"ssh target reports remote action failures", reports_remote_action_failures});
     cases.push_back({"ssh target reports remote failures", reports_remote_failures});

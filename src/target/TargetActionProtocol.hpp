@@ -17,7 +17,16 @@ enum class TargetActionKind
     none,
     process,
     service,
+    service_override,
     disk,
+};
+
+struct TargetServiceOverrideCommand
+{
+    UnitName unit;
+    std::string scope = "system";
+    std::string content;
+    bool content_from_stdin = false;
 };
 
 struct TargetActionCommand
@@ -25,6 +34,7 @@ struct TargetActionCommand
     TargetActionKind kind = TargetActionKind::none;
     TargetProcessActionRequest process;
     TargetServiceActionRequest service;
+    TargetServiceOverrideCommand service_override;
     TargetDiskAction disk = TargetDiskAction::sync_all;
 };
 
@@ -41,6 +51,8 @@ struct TargetActionCommand
 build_remote_process_action_argv(std::string const& remote_oitctl, TargetProcessActionRequest const& request);
 [[nodiscard]] std::vector<std::string>
 build_remote_service_action_argv(std::string const& remote_oitctl, TargetServiceActionRequest const& request);
+[[nodiscard]] std::vector<std::string>
+build_remote_service_override_argv(std::string const& remote_oitctl, UnitName const& name, std::string const& scope);
 [[nodiscard]] std::vector<std::string>
 build_remote_disk_action_argv(std::string const& remote_oitctl, TargetDiskAction action);
 

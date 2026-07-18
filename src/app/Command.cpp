@@ -78,6 +78,16 @@ void parse_remote_action(CommandLineOptions& options, int argc, char** argv, int
         command.kind = TargetActionKind::service;
         command.service.action = *parsed;
     }
+    else if (kind == "service-override")
+    {
+        if (action != "write")
+        {
+            options.errors.emplace_back("unknown service override action: " + std::string(action));
+            return;
+        }
+
+        command.kind = TargetActionKind::service_override;
+    }
     else if (kind == "disk")
     {
         auto const parsed = parse_target_disk_action(action);
@@ -124,12 +134,70 @@ void validate_remote_action(CommandLineOptions& options)
                 options.errors.emplace_back("--remote-action-v1 service requires --unit");
             }
             break;
+        case TargetActionKind::service_override:
+            if (action.service_override.unit.empty())
+            {
+                options.errors.emplace_back("--remote-action-v1 service-override requires --unit");
+            }
+            if (!action.service_override.content_from_stdin)
+            {
+                options.errors.emplace_back("--remote-action-v1 service-override requires --stdin");
+            }
+            break;
         case TargetActionKind::disk:
             break;
         case TargetActionKind::none:
             options.errors.emplace_back("--remote-action-v1 requires an action");
             break;
     }
+}
+
+bool assign_service_unit(CommandLineOptions& options, std::string_view value)
+{
+    if (!options.action)
+    {
+        options.errors.emplace_back("--unit requires --remote-action-v1 service or service-override");
+        return false;
+    }
+
+    if (options.action->kind == TargetActionKind::service)
+    {
+        options.action->service.unit = std::string(value);
+        return true;
+    }
+
+    if (options.action->kind == TargetActionKind::service_override)
+    {
+        options.action->service_override.unit = std::string(value);
+        return true;
+    }
+
+    options.errors.emplace_back("--unit requires --remote-action-v1 service or service-override");
+    return false;
+}
+
+bool assign_service_scope(CommandLineOptions& options, std::string_view value)
+{
+    if (!options.action)
+    {
+        options.errors.emplace_back("--scope requires --remote-action-v1 service or service-override");
+        return false;
+    }
+
+    if (options.action->kind == TargetActionKind::service)
+    {
+        options.action->service.scope = std::string(value);
+        return true;
+    }
+
+    if (options.action->kind == TargetActionKind::service_override)
+    {
+        options.action->service_override.scope = std::string(value);
+        return true;
+    }
+
+    options.errors.emplace_back("--scope requires --remote-action-v1 service or service-override");
+    return false;
 }
 
 } // namespace
@@ -300,12 +368,7 @@ CommandLineOptions parse_command_line(int argc, char** argv)
                 options.errors.emplace_back("--unit requires a service unit");
                 continue;
             }
-            if (!options.action || options.action->kind != TargetActionKind::service)
-            {
-                options.errors.emplace_back("--unit requires --remote-action-v1 service");
-                continue;
-            }
-            options.action->service.unit = std::string(value);
+            (void)assign_service_unit(options, value);
         }
         else if (arg == "--scope")
         {
@@ -320,12 +383,17 @@ CommandLineOptions parse_command_line(int argc, char** argv)
                 options.errors.emplace_back("--scope requires system or user");
                 continue;
             }
-            if (!options.action || options.action->kind != TargetActionKind::service)
+            (void)assign_service_scope(options, value);
+        }
+        else if (arg == "--stdin")
+        {
+            if (!options.action || options.action->kind != TargetActionKind::service_override)
             {
-                options.errors.emplace_back("--scope requires --remote-action-v1 service");
+                options.errors.emplace_back("--stdin requires --remote-action-v1 service-override");
                 continue;
             }
-            options.action->service.scope = std::string(value);
+
+            options.action->service_override.content_from_stdin = true;
         }
         else if (arg == "--processes" || arg == "-n")
         {

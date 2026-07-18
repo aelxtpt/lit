@@ -272,6 +272,10 @@ ActionResult run_target_action(TargetBackend const& target, TargetActionCommand 
             return target.run_process_action(command.process);
         case TargetActionKind::service:
             return target.run_service_action(command.service);
+        case TargetActionKind::service_override:
+            return target.write_service_override(command.service_override.unit,
+                                                 command.service_override.scope,
+                                                 command.service_override.content);
         case TargetActionKind::disk:
             return target.run_disk_action(command.disk);
         case TargetActionKind::none:
@@ -309,6 +313,19 @@ build_remote_service_action_argv(std::string const& remote_oitctl, TargetService
     argv.push_back(request.unit);
     argv.push_back("--scope");
     argv.push_back(request.scope);
+    return argv;
+}
+
+std::vector<std::string>
+build_remote_service_override_argv(std::string const& remote_oitctl, UnitName const& name, std::string const& scope)
+{
+    std::vector<std::string> argv;
+    append_base_action(argv, remote_oitctl, "service-override", "write");
+    argv.push_back("--unit");
+    argv.push_back(name);
+    argv.push_back("--scope");
+    argv.push_back(scope);
+    argv.push_back("--stdin");
     return argv;
 }
 

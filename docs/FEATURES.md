@@ -15,7 +15,8 @@
 - SSH Linux target backend that samples a remote `oitctl` through OIT's internal
   snapshot wire protocol, renders the remote telemetry locally, exposes basic
   remote process and service details from snapshot data, and transports remote
-  process, service, and disk actions through an internal action command.
+  process, service, disk, and systemd override actions through an internal
+  action command.
 
 ## Linux Backend
 
@@ -72,9 +73,9 @@
 ## Known Parity Gaps
 
 - SSH remote Linux targets support structured snapshot monitoring, basic
-  process and service details, and process/service/disk actions. Deep process
-  details, service overrides, and startup-entry edits still need dedicated
-  remote protocols.
+  process and service details, process/service/disk actions, and systemd
+  service override writes. Deep process details and startup-entry edits still
+  need dedicated remote protocols.
 - Linux eBPF, Linux cgroup freezer, Linux-style CPU affinity, fstrim, and
   drop-caches have no direct macOS equivalent and remain capability-gated or
   return explicit unsupported results.

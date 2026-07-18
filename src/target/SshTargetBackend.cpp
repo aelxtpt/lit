@@ -39,33 +39,87 @@ std::string first_output_line(std::string const& output)
     return output.substr(0, end);
 }
 
-SshCommandResult run_ssh_capture(std::vector<std::string> const& args)
+void close_fd(int& fd)
 {
-    int pipe_fds[2] = {-1, -1};
-    if (pipe(pipe_fds) != 0)
+    if (fd >= 0)
+    {
+        close(fd);
+        fd = -1;
+    }
+}
+
+std::string write_all(int fd, std::string const& input)
+{
+    std::size_t written = 0;
+    while (written < input.size())
+    {
+        auto const bytes = write(fd, input.data() + written, input.size() - written);
+        if (bytes > 0)
+        {
+            written += static_cast<std::size_t>(bytes);
+            continue;
+        }
+
+        if (bytes == -1 && errno == EINTR)
+        {
+            continue;
+        }
+
+        if (bytes == -1 && errno == EPIPE)
+        {
+            return {};
+        }
+
+        return "failed to write ssh stdin: " + std::string(std::strerror(errno));
+    }
+
+    return {};
+}
+
+SshCommandResult run_ssh_capture(SshCommandRequest const& request)
+{
+    int output_fds[2] = {-1, -1};
+    if (pipe(output_fds) != 0)
     {
         return {127, "failed to create ssh pipe: " + std::string(std::strerror(errno))};
+    }
+
+    int input_fds[2] = {-1, -1};
+    if (request.pipe_stdin && pipe(input_fds) != 0)
+    {
+        close_fd(output_fds[0]);
+        close_fd(output_fds[1]);
+        return {127, "failed to create ssh stdin pipe: " + std::string(std::strerror(errno))};
     }
 
     pid_t const child = fork();
     if (child == -1)
     {
         auto const message = "failed to fork ssh: " + std::string(std::strerror(errno));
-        close(pipe_fds[0]);
-        close(pipe_fds[1]);
+        close_fd(output_fds[0]);
+        close_fd(output_fds[1]);
+        close_fd(input_fds[0]);
+        close_fd(input_fds[1]);
         return {127, message};
     }
 
     if (child == 0)
     {
-        close(pipe_fds[0]);
-        dup2(pipe_fds[1], STDOUT_FILENO);
-        dup2(pipe_fds[1], STDERR_FILENO);
-        close(pipe_fds[1]);
+        close_fd(output_fds[0]);
+        dup2(output_fds[1], STDOUT_FILENO);
+        dup2(output_fds[1], STDERR_FILENO);
+        close_fd(output_fds[1]);
+
+        if (request.pipe_stdin)
+        {
+            close_fd(input_fds[1]);
+            dup2(input_fds[0], STDIN_FILENO);
+            close_fd(input_fds[0]);
+        }
 
         std::vector<char*> argv;
-        argv.reserve(args.size() + 1);
-        for (auto const& arg : args)
+        argv.reserve(request.argv.size() + 1);
+        for (auto const& arg : request.argv)
         {
             argv.push_back(const_cast<char*>(arg.c_str()));
         }
@@ -74,12 +128,27 @@ SshCommandResult run_ssh_capture(std::vector<std::string> const& args)
         _exit(127);
     }
 
-    close(pipe_fds[1]);
+    close_fd(output_fds[1]);
+    if (request.pipe_stdin)
+    {
+        close_fd(input_fds[0]);
+    }
+
     std::string output;
+    if (request.pipe_stdin)
+    {
+        auto const write_error = write_all(input_fds[1], request.input);
+        close_fd(input_fds[1]);
+        if (!write_error.empty())
+        {
+            output += write_error + "\n";
+        }
+    }
+
     char buffer[4096];
     while (true)
     {
-        ssize_t const bytes = read(pipe_fds[0], buffer, sizeof(buffer));
+        ssize_t const bytes = read(output_fds[0], buffer, sizeof(buffer));
         if (bytes > 0)
         {
             output.append(buffer, static_cast<std::size_t>(bytes));
@@ -97,7 +166,7 @@ SshCommandResult run_ssh_capture(std::vector<std::string> const& args)
         output += "failed to read ssh output: " + std::string(std::strerror(errno));
         break;
     }
-    close(pipe_fds[0]);
+    close_fd(output_fds[0]);
 
     int status = 0;
     while (waitpid(child, &status, 0) < 0)
@@ -114,7 +183,7 @@ SshCommandResult run_ssh_capture(std::vector<std::string> const& args)
 
 SshCommandRunner default_runner()
 {
-    return [](std::vector<std::string> const& argv) { return run_ssh_capture(argv); };
+    return [](SshCommandRequest const& request) { return run_ssh_capture(request); };
 }
 
 bool is_remote_shell_safe(char c)
@@ -228,6 +297,7 @@ TargetCapabilities SshTargetBackend::capabilities() const
     capabilities.disk_actions = true;
     capabilities.services = true;
     capabilities.service_actions = true;
+    capabilities.service_overrides = true;
     capabilities.startup_entries = true;
     capabilities.connections = true;
     capabilities.bpf_events = true;
@@ -336,6 +406,13 @@ ActionResult SshTargetBackend::run_service_action(TargetServiceActionRequest con
     return run_remote_action(ssh_argv(ssh_target_, build_remote_service_action_argv(remote_oitctl_, request)));
 }
 
+ActionResult
+SshTargetBackend::write_service_override(UnitName const& name, std::string scope, std::string const& content) const
+{
+    auto const argv = ssh_argv(ssh_target_, build_remote_service_override_argv(remote_oitctl_, name, scope));
+    return run_remote_action(argv, content, true);
+}
+
 ActionResult SshTargetBackend::run_disk_action(TargetDiskAction action) const
 {
     return run_remote_action(ssh_argv(ssh_target_, build_remote_disk_action_argv(remote_oitctl_, action)));
@@ -344,7 +421,9 @@ ActionResult SshTargetBackend::run_disk_action(TargetDiskAction action) const
 SystemSnapshot SshTargetBackend::sample_remote(SampleOptions const& options) const
 {
     auto const argv = build_ssh_snapshot_argv(ssh_target_, remote_oitctl_, options);
-    auto const result = runner_(argv);
+    SshCommandRequest request;
+    request.argv = argv;
+    auto const result = runner_(request);
     if (result.exit_code != 0)
     {
         throw std::runtime_error("remote OIT snapshot failed for ssh://" + ssh_target_ + " (exit " +
@@ -361,9 +440,11 @@ SystemSnapshot SshTargetBackend::sample_remote(SampleOptions const& options) con
     return *snapshot;
 }
 
-ActionResult SshTargetBackend::run_remote_action(std::vector<std::string> const& remote_argv) const
+ActionResult SshTargetBackend::run_remote_action(std::vector<std::string> const& remote_argv,
+                                                 std::string input,
+                                                 bool pipe_stdin) const
 {
-    auto const result = runner_(remote_argv);
+    auto const result = runner_(SshCommandRequest{remote_argv, std::move(input), pipe_stdin});
     auto message = first_output_line(result.output);
     if (message.empty())
     {

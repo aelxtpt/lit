@@ -7,10 +7,22 @@
 #include <chrono>
 #include <exception>
 #include <iostream>
+#include <sstream>
 #include <thread>
 
 namespace lt
 {
+namespace
+{
+
+std::string read_stdin_text()
+{
+    std::ostringstream out;
+    out << std::cin.rdbuf();
+    return out.str();
+}
+
+} // namespace
 
 App::App(int argc, char** argv)
     : options_(parse_command_line(argc, argv))
@@ -56,7 +68,13 @@ int App::run()
     {
         try
         {
-            auto const result = run_target_action(*target_, *options_.action);
+            auto action = *options_.action;
+            if (action.kind == TargetActionKind::service_override && action.service_override.content_from_stdin)
+            {
+                action.service_override.content = read_stdin_text();
+            }
+
+            auto const result = run_target_action(*target_, action);
             std::cout << result.message << "\n";
             return result.ok ? 0 : 1;
         }

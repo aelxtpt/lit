@@ -15,7 +15,14 @@ struct SshCommandResult
     std::string output;
 };
 
-using SshCommandRunner = std::function<SshCommandResult(std::vector<std::string> const& argv)>;
+struct SshCommandRequest
+{
+    std::vector<std::string> argv;
+    std::string input;
+    bool pipe_stdin = false;
+};
+
+using SshCommandRunner = std::function<SshCommandResult(SshCommandRequest const& request)>;
 
 [[nodiscard]] std::vector<std::string>
 build_ssh_snapshot_argv(std::string const& ssh_target,
@@ -37,11 +44,15 @@ public:
                          std::string scope = "system",
                          std::size_t journal_lines = 80) const override;
     [[nodiscard]] ActionResult run_service_action(TargetServiceActionRequest const& request) const override;
+    [[nodiscard]] ActionResult
+    write_service_override(UnitName const& name, std::string scope, std::string const& content) const override;
     [[nodiscard]] ActionResult run_disk_action(TargetDiskAction action) const override;
 
 private:
     [[nodiscard]] SystemSnapshot sample_remote(SampleOptions const& options) const;
-    [[nodiscard]] ActionResult run_remote_action(std::vector<std::string> const& remote_argv) const;
+    [[nodiscard]] ActionResult run_remote_action(std::vector<std::string> const& remote_argv,
+                                                 std::string input = {},
+                                                 bool pipe_stdin = false) const;
 
     std::string ssh_target_;
     std::string remote_oitctl_;
