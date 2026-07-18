@@ -1,6 +1,7 @@
 #include "target/SshTargetBackend.hpp"
 
 #include "model/ProcessDetailsWire.hpp"
+#include "model/ServiceDetailsWire.hpp"
 #include "model/SnapshotWire.hpp"
 #include "target/TargetActionProtocol.hpp"
 
@@ -275,6 +276,24 @@ build_ssh_process_details_argv(std::string const& ssh_target,
                     {remote_oitctl, std::string(process_details_wire_flag), "--pid", std::to_string(pid)});
 }
 
+std::vector<std::string>
+build_ssh_service_details_argv(std::string const& ssh_target,
+                               std::string const& remote_oitctl,
+                               UnitName const& name,
+                               std::string const& scope,
+                               std::size_t journal_lines)
+{
+    return ssh_argv(ssh_target,
+                    {remote_oitctl,
+                     std::string(service_details_wire_flag),
+                     "--unit",
+                     name,
+                     "--scope",
+                     scope,
+                     "--journal-lines",
+                     std::to_string(journal_lines)});
+}
+
 SshTargetBackend::SshTargetBackend(std::string ssh_target, std::string remote_oitctl, SshCommandRunner runner)
     : ssh_target_(std::move(ssh_target))
     , remote_oitctl_(std::move(remote_oitctl))
@@ -390,7 +409,20 @@ ActionResult SshTargetBackend::run_process_action(TargetProcessActionRequest con
 }
 
 ServiceDetails
-SshTargetBackend::read_service_details(UnitName const& name, std::string scope, std::size_t) const
+SshTargetBackend::read_service_details(UnitName const& name, std::string scope, std::size_t journal_lines) const
+{
+    try
+    {
+        return read_service_details_remote(name, scope, journal_lines);
+    }
+    catch (std::runtime_error const&)
+    {
+        return read_service_details_from_snapshot(name, std::move(scope));
+    }
+}
+
+ServiceDetails
+SshTargetBackend::read_service_details_from_snapshot(UnitName const& name, std::string scope) const
 {
     SampleOptions options;
     options.collect_services = true;
@@ -490,6 +522,29 @@ ProcessDetails SshTargetBackend::read_process_details_remote(Pid pid) const
     if (!details)
     {
         throw std::runtime_error("remote OIT process details parse failed for ssh://" + ssh_target_ + ": " +
+                                 error);
+    }
+
+    return *details;
+}
+
+ServiceDetails
+SshTargetBackend::read_service_details_remote(UnitName const& name, std::string scope, std::size_t journal_lines) const
+{
+    SshCommandRequest request;
+    request.argv = build_ssh_service_details_argv(ssh_target_, remote_oitctl_, name, scope, journal_lines);
+    auto const result = runner_(request);
+    if (result.exit_code != 0)
+    {
+        throw std::runtime_error("remote OIT service details failed for ssh://" + ssh_target_ + " (exit " +
+                                 std::to_string(result.exit_code) + "): " + first_output_line(result.output));
+    }
+
+    std::string error;
+    auto details = parse_service_details_wire(result.output, error);
+    if (!details)
+    {
+        throw std::runtime_error("remote OIT service details parse failed for ssh://" + ssh_target_ + ": " +
                                  error);
     }
 

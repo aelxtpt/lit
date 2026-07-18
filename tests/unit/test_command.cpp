@@ -153,6 +153,19 @@ void parses_process_details_wire()
     require(options.process_details_pid == 123, "process details pid mismatch");
 }
 
+void parses_service_details_wire()
+{
+    auto options =
+            parse({"oitctl", "--service-details-wire-v1", "--unit", "ssh.service", "--scope", "user",
+                   "--journal-lines", "12"});
+
+    require(options.errors.empty(), "service details wire should parse without errors");
+    require(options.service_details_wire, "service details wire flag mismatch");
+    require(options.service_details_unit == "ssh.service", "service details unit mismatch");
+    require(options.service_details_scope == "user", "service details scope mismatch");
+    require(options.service_details_journal_lines == 12, "service details journal lines mismatch");
+}
+
 void rejects_remote_process_action_without_pid()
 {
     auto options = parse({"oitctl", "--remote-action-v1", "process", "terminate"});
@@ -163,6 +176,12 @@ void rejects_process_details_wire_without_pid()
 {
     auto options = parse({"oitctl", "--process-details-wire-v1"});
     require(!options.errors.empty(), "process details wire without pid should produce an error");
+}
+
+void rejects_service_details_wire_without_unit()
+{
+    auto options = parse({"oitctl", "--service-details-wire-v1"});
+    require(!options.errors.empty(), "service details wire without unit should produce an error");
 }
 
 void rejects_remote_service_override_without_stdin()
@@ -195,8 +214,10 @@ void command_tests(std::vector<Case>& cases)
     cases.push_back({"command parses remote startup save action", parses_remote_startup_save_action});
     cases.push_back({"command parses remote startup enable action", parses_remote_startup_enable_action});
     cases.push_back({"command parses process details wire", parses_process_details_wire});
+    cases.push_back({"command parses service details wire", parses_service_details_wire});
     cases.push_back({"command rejects remote process action without pid", rejects_remote_process_action_without_pid});
     cases.push_back({"command rejects process details wire without pid", rejects_process_details_wire_without_pid});
+    cases.push_back({"command rejects service details wire without unit", rejects_service_details_wire_without_unit});
     cases.push_back({"command rejects remote service override without stdin",
                      rejects_remote_service_override_without_stdin});
     cases.push_back({"command rejects remote startup save without stdin", rejects_remote_startup_save_without_stdin});

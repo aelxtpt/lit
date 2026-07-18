@@ -1,6 +1,7 @@
 #include "app/App.hpp"
 
 #include "model/ProcessDetailsWire.hpp"
+#include "model/ServiceDetailsWire.hpp"
 #include "model/SnapshotWire.hpp"
 #include "target/TargetActionProtocol.hpp"
 #include "target/TargetFactory.hpp"
@@ -71,6 +72,23 @@ int App::run()
         {
             auto const details = target_->read_process_details(options_.process_details_pid);
             write_process_details_wire(details, std::cout);
+            return 0;
+        }
+        catch (std::exception const& error)
+        {
+            std::cerr << "error: " << error.what() << "\n";
+            return 1;
+        }
+    }
+
+    if (options_.service_details_wire)
+    {
+        try
+        {
+            auto const details = target_->read_service_details(options_.service_details_unit,
+                                                               options_.service_details_scope,
+                                                               options_.service_details_journal_lines);
+            write_service_details_wire(details, std::cout);
             return 0;
         }
         catch (std::exception const& error)

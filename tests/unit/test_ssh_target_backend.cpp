@@ -1,5 +1,6 @@
 #include "Test.hpp"
 #include "model/ProcessDetailsWire.hpp"
+#include "model/ServiceDetailsWire.hpp"
 #include "model/SnapshotWire.hpp"
 #include "target/SshTargetBackend.hpp"
 
@@ -120,6 +121,34 @@ ProcessDetails remote_process_details()
     socket.process_name = "remote-worker";
     details.sockets.push_back(std::move(socket));
 
+    return details;
+}
+
+ServiceDetails remote_service_details()
+{
+    ServiceDetails details;
+    details.name = "ssh.service";
+    details.scope = "system";
+    details.description = "OpenSSH server";
+    details.load_state = "loaded";
+    details.active_state = "active";
+    details.sub_state = "running";
+    details.unit_file_state = "enabled";
+    details.fragment_path = "/lib/systemd/system/ssh.service";
+    details.main_pid = "22";
+    details.exec_main_status = "0";
+    details.memory_current = "1048576";
+    details.cpu_usage_nsec = "123456";
+    details.invocation_id = "abcd";
+    details.source_path = "/lib/systemd/system/ssh.service";
+    details.drop_in_paths = "/etc/systemd/system/ssh.service.d/override.conf";
+    details.wants = {"network-online.target"};
+    details.requires_units = {"basic.target"};
+    details.after = {"network.target"};
+    details.before = {"shutdown.target"};
+    details.status_lines = {"Loaded: loaded", "Active: active"};
+    details.journal_lines = {"2026-07-18 sshd started"};
+    details.unit_file_lines = {"[Service]", "ExecStart=/usr/sbin/sshd -D"};
     return details;
 }
 
@@ -252,19 +281,57 @@ void falls_back_to_snapshot_process_details()
             "remote details credentials mismatch");
 }
 
-void reads_service_details_from_snapshot()
+void reads_service_details_from_remote_wire()
 {
     std::vector<std::string> captured;
     SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
         captured = request.argv;
+        return SshCommandResult{0, service_details_wire_text(remote_service_details())};
+    });
+
+    auto const details = backend.read_service_details("ssh.service", "system", 12);
+
+    std::vector<std::string> const expected = {"ssh",
+                                               "user@host",
+                                               "oitctl",
+                                               "--service-details-wire-v1",
+                                               "--unit",
+                                               "ssh.service",
+                                               "--scope",
+                                               "system",
+                                               "--journal-lines",
+                                               "12"};
+    require(captured == expected, "remote service details argv mismatch");
+    require(details.name == "ssh.service", "remote service details name mismatch");
+    require(details.description == "OpenSSH server", "remote service details description mismatch");
+    require(details.fragment_path == "/lib/systemd/system/ssh.service", "remote service fragment mismatch");
+    require(details.main_pid == "22", "remote service main pid mismatch");
+    require(details.wants.size() == 1 && details.wants[0] == "network-online.target",
+            "remote service wants mismatch");
+    require(details.journal_lines.size() == 1 && details.journal_lines[0].find("sshd") != std::string::npos,
+            "remote service journal mismatch");
+    require(details.unit_file_lines.size() == 2, "remote service unit file mismatch");
+}
+
+void falls_back_to_snapshot_service_details()
+{
+    std::vector<std::vector<std::string>> calls;
+    SshTargetBackend backend("user@host", "oitctl", [&](SshCommandRequest const& request) {
+        calls.push_back(request.argv);
+        if (calls.size() == 1)
+        {
+            return SshCommandResult{2, "unknown argument: --service-details-wire-v1\n"};
+        }
         return SshCommandResult{0, snapshot_wire_text(remote_snapshot())};
     });
 
     auto const details = backend.read_service_details("ssh.service", "system");
 
-    require(!contains_arg(captured, "--no-services"), "service details snapshot should collect services");
-    require(contains_arg(captured, "--no-startup"), "service details snapshot should skip startup entries");
-    require(contains_arg(captured, "--no-connections"), "service details snapshot should skip connections");
+    require(calls.size() == 2, "remote service details should fallback to snapshot after wire failure");
+    require(contains_arg(calls[0], "--service-details-wire-v1"), "service details should try dedicated wire first");
+    require(!contains_arg(calls[1], "--no-services"), "service details snapshot should collect services");
+    require(contains_arg(calls[1], "--no-startup"), "service details snapshot should skip startup entries");
+    require(contains_arg(calls[1], "--no-connections"), "service details snapshot should skip connections");
     require(details.name == "ssh.service", "remote service details name mismatch");
     require(details.description == "OpenSSH server", "remote service details description mismatch");
     require(details.load_state == "loaded", "remote service details load state mismatch");
@@ -481,7 +548,8 @@ void ssh_target_backend_tests(std::vector<Case>& cases)
     cases.push_back({"ssh target advertises remote linux capabilities", advertises_remote_linux_capabilities});
     cases.push_back({"ssh target reads process details from remote wire", reads_process_details_from_remote_wire});
     cases.push_back({"ssh target falls back to snapshot process details", falls_back_to_snapshot_process_details});
-    cases.push_back({"ssh target reads service details from snapshot", reads_service_details_from_snapshot});
+    cases.push_back({"ssh target reads service details from remote wire", reads_service_details_from_remote_wire});
+    cases.push_back({"ssh target falls back to snapshot service details", falls_back_to_snapshot_service_details});
     cases.push_back({"ssh target runs remote process action", runs_remote_process_action});
     cases.push_back({"ssh target runs remote service action", runs_remote_service_action});
     cases.push_back({"ssh target writes remote service override", writes_remote_service_override});

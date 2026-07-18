@@ -34,6 +34,13 @@ build_ssh_process_details_argv(std::string const& ssh_target,
                                std::string const& remote_oitctl,
                                Pid pid);
 
+[[nodiscard]] std::vector<std::string>
+build_ssh_service_details_argv(std::string const& ssh_target,
+                               std::string const& remote_oitctl,
+                               UnitName const& name,
+                               std::string const& scope,
+                               std::size_t journal_lines);
+
 class SshTargetBackend final : public TargetBackend
 {
 public:
@@ -58,6 +65,9 @@ private:
     [[nodiscard]] SystemSnapshot sample_remote(SampleOptions const& options) const;
     [[nodiscard]] ProcessDetails read_process_details_remote(Pid pid) const;
     [[nodiscard]] ProcessDetails read_process_details_from_snapshot(Pid pid) const;
+    [[nodiscard]] ServiceDetails
+    read_service_details_remote(UnitName const& name, std::string scope, std::size_t journal_lines) const;
+    [[nodiscard]] ServiceDetails read_service_details_from_snapshot(UnitName const& name, std::string scope) const;
     [[nodiscard]] ActionResult run_remote_action(std::vector<std::string> const& remote_argv,
                                                  std::string input = {},
                                                  bool pipe_stdin = false) const;

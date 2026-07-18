@@ -1,6 +1,7 @@
 #include "app/Command.hpp"
 
 #include "model/ProcessDetailsWire.hpp"
+#include "model/ServiceDetailsWire.hpp"
 
 #include <charconv>
 #include <sstream>
@@ -187,17 +188,46 @@ void validate_process_details_wire(CommandLineOptions& options)
     {
         options.errors.emplace_back("--process-details-wire-v1 cannot be combined with --remote-action-v1");
     }
+    if (options.service_details_wire)
+    {
+        options.errors.emplace_back("--process-details-wire-v1 cannot be combined with --service-details-wire-v1");
+    }
     if (options.process_details_pid <= 0)
     {
         options.errors.emplace_back("--process-details-wire-v1 requires --pid");
     }
 }
 
+void validate_service_details_wire(CommandLineOptions& options)
+{
+    if (!options.service_details_wire)
+    {
+        return;
+    }
+
+    if (options.action)
+    {
+        options.errors.emplace_back("--service-details-wire-v1 cannot be combined with --remote-action-v1");
+    }
+    if (options.service_details_unit.empty())
+    {
+        options.errors.emplace_back("--service-details-wire-v1 requires --unit");
+    }
+}
+
 bool assign_service_unit(CommandLineOptions& options, std::string_view value)
 {
+    if (options.service_details_wire)
+    {
+        options.service_details_unit = std::string(value);
+        return true;
+    }
+
     if (!options.action)
     {
-        options.errors.emplace_back("--unit requires --remote-action-v1 service or service-override");
+        options.errors.emplace_back(
+                "--unit requires --remote-action-v1 service, --remote-action-v1 service-override, "
+                "or --service-details-wire-v1");
         return false;
     }
 
@@ -213,15 +243,25 @@ bool assign_service_unit(CommandLineOptions& options, std::string_view value)
         return true;
     }
 
-    options.errors.emplace_back("--unit requires --remote-action-v1 service or service-override");
+    options.errors.emplace_back(
+            "--unit requires --remote-action-v1 service, --remote-action-v1 service-override, "
+            "or --service-details-wire-v1");
     return false;
 }
 
 bool assign_service_scope(CommandLineOptions& options, std::string_view value)
 {
+    if (options.service_details_wire)
+    {
+        options.service_details_scope = std::string(value);
+        return true;
+    }
+
     if (!options.action)
     {
-        options.errors.emplace_back("--scope requires --remote-action-v1 service or service-override");
+        options.errors.emplace_back(
+                "--scope requires --remote-action-v1 service, --remote-action-v1 service-override, "
+                "or --service-details-wire-v1");
         return false;
     }
 
@@ -237,7 +277,9 @@ bool assign_service_scope(CommandLineOptions& options, std::string_view value)
         return true;
     }
 
-    options.errors.emplace_back("--scope requires --remote-action-v1 service or service-override");
+    options.errors.emplace_back(
+            "--scope requires --remote-action-v1 service, --remote-action-v1 service-override, "
+            "or --service-details-wire-v1");
     return false;
 }
 
@@ -283,6 +325,15 @@ CommandLineOptions parse_command_line(int argc, char** argv)
                 continue;
             }
             options.process_details_wire = true;
+        }
+        else if (arg == service_details_wire_flag)
+        {
+            if (options.service_details_wire)
+            {
+                options.errors.emplace_back("--service-details-wire-v1 can only be provided once");
+                continue;
+            }
+            options.service_details_wire = true;
         }
         else if (arg == remote_action_flag)
         {
@@ -440,6 +491,26 @@ CommandLineOptions parse_command_line(int argc, char** argv)
             }
             (void)assign_service_scope(options, value);
         }
+        else if (arg == "--journal-lines")
+        {
+            if (i + 1 >= argc)
+            {
+                options.errors.emplace_back("--journal-lines requires a numeric value");
+                continue;
+            }
+            auto const parsed = parse_int(argv[++i]);
+            if (!parsed || *parsed < 0)
+            {
+                options.errors.emplace_back("--journal-lines must be a non-negative integer");
+                continue;
+            }
+            if (!options.service_details_wire)
+            {
+                options.errors.emplace_back("--journal-lines requires --service-details-wire-v1");
+                continue;
+            }
+            options.service_details_journal_lines = static_cast<std::size_t>(*parsed);
+        }
         else if (arg == "--stdin")
         {
             if (!options.action)
@@ -521,6 +592,7 @@ CommandLineOptions parse_command_line(int argc, char** argv)
     }
     validate_remote_action(options);
     validate_process_details_wire(options);
+    validate_service_details_wire(options);
     return options;
 }
 

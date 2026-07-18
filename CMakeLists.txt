@@ -29,6 +29,7 @@ set(OIT_COMMON_SOURCES
   src/core/Severity.cpp
   src/model/Columns.cpp
   src/model/ProcessDetailsWire.cpp
+  src/model/ServiceDetailsWire.cpp
   src/model/SnapshotWire.cpp
   src/target/TargetActionProtocol.cpp
   src/target/TargetBackend.cpp
@@ -315,6 +316,7 @@ if(OIT_BUILD_TESTS)
     tests/unit/test_gui_hostname_resolver.cpp
     tests/unit/test_gui_target.cpp
     tests/unit/test_process_details_wire.cpp
+    tests/unit/test_service_details_wire.cpp
     tests/unit/test_severity.cpp
     tests/unit/test_snapshot_wire.cpp
     tests/unit/test_ssh_target_backend.cpp)
@@ -450,6 +452,8 @@ if(OIT_CLANG_FORMAT)
     src/model/Columns.hpp
     src/model/ProcessDetailsWire.cpp
     src/model/ProcessDetailsWire.hpp
+    src/model/ServiceDetailsWire.cpp
+    src/model/ServiceDetailsWire.hpp
     src/model/Snapshot.hpp
     src/model/SnapshotWire.cpp
     src/model/SnapshotWire.hpp
@@ -520,6 +524,7 @@ if(OIT_CLANG_FORMAT)
     tests/unit/test_mac_launchd.cpp
     tests/unit/test_main.cpp
     tests/unit/test_process_details_wire.cpp
+    tests/unit/test_service_details_wire.cpp
     tests/unit/test_procfs.cpp
     tests/unit/test_severity.cpp
     tests/unit/test_snapshot_wire.cpp
