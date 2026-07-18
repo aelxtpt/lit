@@ -25,10 +25,12 @@ void GuiState::draw_top_bar()
     float const content_width = ImGui::GetContentRegionAvail().x;
     bool const compact_header = content_width < 900.0F;
 
-    ImGui::TextDisabled("%s | kernel %s | %s",
+    auto const privilege_label = target_config_.ssh_target ? "remote" : (running_as_root() ? "root" : "unprivileged");
+    ImGui::TextDisabled("%s | kernel %s | target %s | %s",
                         perf.distro.c_str(),
                         perf.kernel_release.c_str(),
-                        running_as_root() ? "root" : "unprivileged");
+                        target_label_.c_str(),
+                        privilege_label);
     ImGui::Separator();
 
     if (ui::button("Refresh", ui::Tone::accent))
@@ -933,4 +935,3 @@ void GuiState::draw_performance()
 
     ImGui::EndTabBar();
 }
-

@@ -89,12 +89,16 @@ On GUI builds:
 
 ```sh
 ./build/oit-gui
+./build/oit-gui --target ssh://user@linux-host
 ```
 
 The Linux GUI requests elevation with Polkit when needed. macOS GUI builds run
 without Polkit relaunch. Running unprivileged
 still works, but kernel-restricted fields and administrative actions may be
 unavailable.
+
+For SSH GUI targets, use `--remote-oitctl /path/to/oitctl` when the remote
+binary is not in the login path.
 
 For Linux development smoke tests without elevation:
 

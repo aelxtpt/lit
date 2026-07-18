@@ -9,6 +9,7 @@ void config_tests(std::vector<Case>& cases);
 void desktop_entries_tests(std::vector<Case>& cases);
 void gui_disk_usage_tests(std::vector<Case>& cases);
 void gui_hostname_resolver_tests(std::vector<Case>& cases);
+void gui_target_tests(std::vector<Case>& cases);
 void mac_disk_actions_tests(std::vector<Case>& cases);
 void mac_launchd_tests(std::vector<Case>& cases);
 void procfs_tests(std::vector<Case>& cases);
@@ -26,6 +27,7 @@ int main()
     lt::test::config_tests(cases);
     lt::test::gui_disk_usage_tests(cases);
     lt::test::gui_hostname_resolver_tests(cases);
+    lt::test::gui_target_tests(cases);
     lt::test::severity_tests(cases);
     lt::test::snapshot_wire_tests(cases);
     lt::test::ssh_target_backend_tests(cases);

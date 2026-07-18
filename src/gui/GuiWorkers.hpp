@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gui/GuiTarget.hpp"
 #include "model/Snapshot.hpp"
 
 #include <chrono>
@@ -24,6 +25,7 @@ struct SnapshotWorkerStatus
 class SnapshotWorker
 {
 public:
+    explicit SnapshotWorker(TargetBackendFactory target_factory = make_target_backend_factory(GuiTargetConfig{}));
     ~SnapshotWorker();
 
     void start();
@@ -41,6 +43,7 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::thread worker_;
+    TargetBackendFactory target_factory_;
     SystemSnapshot latest_;
     uint64_t generation_ = 0;
     int refresh_ms_ = 1000;
@@ -64,6 +67,7 @@ struct ProcessDetailsWorkerStatus
 class ProcessDetailsWorker
 {
 public:
+    explicit ProcessDetailsWorker(TargetBackendFactory target_factory = make_target_backend_factory(GuiTargetConfig{}));
     ~ProcessDetailsWorker();
 
     void start();
@@ -79,6 +83,7 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::thread worker_;
+    TargetBackendFactory target_factory_;
     std::optional<Pid> requested_pid_;
     std::optional<Pid> loading_pid_;
     ProcessDetails latest_;
@@ -102,6 +107,7 @@ struct ServiceDetailsWorkerStatus
 class ServiceDetailsWorker
 {
 public:
+    explicit ServiceDetailsWorker(TargetBackendFactory target_factory = make_target_backend_factory(GuiTargetConfig{}));
     ~ServiceDetailsWorker();
 
     void start();
@@ -117,6 +123,7 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::thread worker_;
+    TargetBackendFactory target_factory_;
     std::optional<UnitName> requested_unit_;
     std::string requested_scope_ = "system";
     std::optional<UnitName> loading_unit_;

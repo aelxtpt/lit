@@ -6,6 +6,7 @@
 #include "gui/GuiActionWorkers.hpp"
 #include "gui/GuiDiskUsage.hpp"
 #include "gui/GuiHostnameResolver.hpp"
+#include "gui/GuiTarget.hpp"
 #include "gui/GuiWorkers.hpp"
 #include "gui/UiKit.hpp"
 #include "imgui.h"
@@ -1758,6 +1759,8 @@ char const* disk_action_label(DiskAction action)
 class GuiState
 {
 public:
+    explicit GuiState(GuiTargetConfig target_config);
+
     int run();
 
 private:
@@ -1874,6 +1877,9 @@ private:
     SocketInfo const* selected_connection() const;
     StartupEntry const* selected_startup_entry() const;
 
+    GuiTargetConfig target_config_;
+    TargetBackendFactory target_factory_;
+    std::string target_label_;
     SnapshotWorker snapshot_worker_;
     ProcessDetailsWorker process_details_worker_;
     ProcessActionWorker process_action_worker_;
@@ -1973,6 +1979,21 @@ private:
     std::string event_filter_;
     bool event_errors_only_ = false;
 };
+
+GuiState::GuiState(GuiTargetConfig target_config)
+    : target_config_(std::move(target_config))
+    , target_factory_(make_target_backend_factory(target_config_))
+    , target_label_(gui_target_label(target_config_))
+    , snapshot_worker_(target_factory_)
+    , process_details_worker_(target_factory_)
+    , process_action_worker_(target_factory_)
+    , service_action_worker_(target_factory_)
+    , service_override_worker_(target_factory_)
+    , startup_action_worker_(target_factory_)
+    , disk_action_worker_(target_factory_)
+    , service_details_worker_(target_factory_)
+{
+}
 
 void GuiState::poll_worker()
 {
@@ -2834,9 +2855,14 @@ int GuiState::run()
 
 } // namespace
 
+GuiApp::GuiApp(GuiTargetConfig target_config)
+    : target_config_(std::move(target_config))
+{
+}
+
 int GuiApp::run()
 {
-    GuiState state;
+    GuiState state(target_config_);
     return state.run();
 }
 

@@ -263,6 +263,7 @@ if(OIT_GUI_PLATFORM_SUPPORTED
     src/gui/GuiApp.cpp
     src/gui/GuiDiskUsage.cpp
     src/gui/GuiHostnameResolver.cpp
+    src/gui/GuiTarget.cpp
     src/gui/GuiWorkers.cpp
     src/gui/UiKit.cpp)
   target_link_libraries(oit-gui PRIVATE oit_core imgui_vendor)
@@ -284,11 +285,13 @@ if(OIT_BUILD_TESTS)
   set(OIT_TEST_SOURCES
     src/gui/GuiDiskUsage.cpp
     src/gui/GuiHostnameResolver.cpp
+    src/gui/GuiTarget.cpp
     tests/unit/test_main.cpp
     tests/unit/test_command.cpp
     tests/unit/test_config.cpp
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
+    tests/unit/test_gui_target.cpp
     tests/unit/test_severity.cpp
     tests/unit/test_snapshot_wire.cpp
     tests/unit/test_ssh_target_backend.cpp)
@@ -405,6 +408,8 @@ if(OIT_CLANG_FORMAT)
     src/gui/GuiDiskUsage.hpp
     src/gui/GuiHostnameResolver.cpp
     src/gui/GuiHostnameResolver.hpp
+    src/gui/GuiTarget.cpp
+    src/gui/GuiTarget.hpp
     src/gui/GuiWorkers.cpp
     src/gui/GuiWorkers.hpp
     src/gui/sections/GuiStateConnectionsInfoSettings.inc
@@ -475,6 +480,7 @@ if(OIT_CLANG_FORMAT)
     tests/unit/test_desktop_entries.cpp
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
+    tests/unit/test_gui_target.cpp
     tests/unit/test_mac_disk_actions.cpp
     tests/unit/test_mac_launchd.cpp
     tests/unit/test_main.cpp

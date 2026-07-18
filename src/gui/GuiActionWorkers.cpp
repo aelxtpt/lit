@@ -1,7 +1,5 @@
 #include "gui/GuiActionWorkers.hpp"
 
-#include "target/TargetFactory.hpp"
-
 #include <exception>
 #include <memory>
 #include <utility>
@@ -122,6 +120,11 @@ ActionResult run_target_process_action(TargetBackend& target, ProcessActionReque
 
 } // namespace
 
+ProcessActionWorker::ProcessActionWorker(TargetBackendFactory target_factory)
+    : target_factory_(std::move(target_factory))
+{
+}
+
 ProcessActionWorker::~ProcessActionWorker()
 {
     stop();
@@ -193,7 +196,7 @@ ProcessActionWorkerStatus ProcessActionWorker::status() const
 
 void ProcessActionWorker::run_loop()
 {
-    auto target = create_local_target_backend();
+    auto target = target_factory_();
 
     while (true)
     {
@@ -237,6 +240,11 @@ void ProcessActionWorker::run_loop()
             ++generation_;
         }
     }
+}
+
+ServiceActionWorker::ServiceActionWorker(TargetBackendFactory target_factory)
+    : target_factory_(std::move(target_factory))
+{
 }
 
 ServiceActionWorker::~ServiceActionWorker()
@@ -317,7 +325,7 @@ ServiceActionWorkerStatus ServiceActionWorker::status() const
 
 void ServiceActionWorker::run_loop()
 {
-    auto target = create_local_target_backend();
+    auto target = target_factory_();
 
     while (true)
     {
@@ -367,6 +375,11 @@ void ServiceActionWorker::run_loop()
             ++generation_;
         }
     }
+}
+
+ServiceOverrideWorker::ServiceOverrideWorker(TargetBackendFactory target_factory)
+    : target_factory_(std::move(target_factory))
+{
 }
 
 ServiceOverrideWorker::~ServiceOverrideWorker()
@@ -440,7 +453,7 @@ ServiceOverrideWorkerStatus ServiceOverrideWorker::status() const
 
 void ServiceOverrideWorker::run_loop()
 {
-    auto target = create_local_target_backend();
+    auto target = target_factory_();
 
     while (true)
     {
@@ -484,6 +497,11 @@ void ServiceOverrideWorker::run_loop()
             ++generation_;
         }
     }
+}
+
+StartupActionWorker::StartupActionWorker(TargetBackendFactory target_factory)
+    : target_factory_(std::move(target_factory))
+{
 }
 
 StartupActionWorker::~StartupActionWorker()
@@ -556,7 +574,7 @@ StartupActionWorkerStatus StartupActionWorker::status() const
 
 void StartupActionWorker::run_loop()
 {
-    auto target = create_local_target_backend();
+    auto target = target_factory_();
 
     while (true)
     {
@@ -599,6 +617,11 @@ void StartupActionWorker::run_loop()
             ++generation_;
         }
     }
+}
+
+DiskActionWorker::DiskActionWorker(TargetBackendFactory target_factory)
+    : target_factory_(std::move(target_factory))
+{
 }
 
 DiskActionWorker::~DiskActionWorker()
@@ -671,7 +694,7 @@ DiskActionWorkerStatus DiskActionWorker::status() const
 
 void DiskActionWorker::run_loop()
 {
-    auto target = create_local_target_backend();
+    auto target = target_factory_();
 
     while (true)
     {

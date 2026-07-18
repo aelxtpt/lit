@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gui/GuiTarget.hpp"
 #include "target/TargetBackend.hpp"
 
 #include <condition_variable>
@@ -50,6 +51,7 @@ struct ProcessActionWorkerStatus
 class ProcessActionWorker
 {
 public:
+    explicit ProcessActionWorker(TargetBackendFactory target_factory = make_target_backend_factory(GuiTargetConfig{}));
     ~ProcessActionWorker();
 
     void start();
@@ -65,6 +67,7 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::thread worker_;
+    TargetBackendFactory target_factory_;
     std::optional<ProcessActionRequest> requested_action_;
     std::optional<ProcessAction> executing_action_;
     std::optional<Pid> executing_pid_;
@@ -119,6 +122,7 @@ struct ServiceOverrideWorkerStatus
 class ServiceActionWorker
 {
 public:
+    explicit ServiceActionWorker(TargetBackendFactory target_factory = make_target_backend_factory(GuiTargetConfig{}));
     ~ServiceActionWorker();
 
     void start();
@@ -134,6 +138,7 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::thread worker_;
+    TargetBackendFactory target_factory_;
     std::optional<ServiceAction> requested_action_;
     UnitName requested_unit_;
     std::string requested_scope_ = "system";
@@ -150,6 +155,7 @@ private:
 class ServiceOverrideWorker
 {
 public:
+    explicit ServiceOverrideWorker(TargetBackendFactory target_factory = make_target_backend_factory(GuiTargetConfig{}));
     ~ServiceOverrideWorker();
 
     void start();
@@ -165,6 +171,7 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::thread worker_;
+    TargetBackendFactory target_factory_;
     std::optional<ServiceOverrideRequest> requested_;
     std::optional<UnitName> executing_unit_;
     std::optional<std::string> executing_scope_;
@@ -201,6 +208,7 @@ struct StartupActionWorkerStatus
 class StartupActionWorker
 {
 public:
+    explicit StartupActionWorker(TargetBackendFactory target_factory = make_target_backend_factory(GuiTargetConfig{}));
     ~StartupActionWorker();
 
     void start();
@@ -216,6 +224,7 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::thread worker_;
+    TargetBackendFactory target_factory_;
     std::optional<StartupActionRequest> requested_;
     std::optional<std::string> executing_path_;
     ActionResult last_result_;
@@ -244,6 +253,7 @@ struct DiskActionWorkerStatus
 class DiskActionWorker
 {
 public:
+    explicit DiskActionWorker(TargetBackendFactory target_factory = make_target_backend_factory(GuiTargetConfig{}));
     ~DiskActionWorker();
 
     void start();
@@ -259,6 +269,7 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::thread worker_;
+    TargetBackendFactory target_factory_;
     std::optional<DiskAction> requested_action_;
     std::optional<DiskAction> executing_action_;
     ActionResult last_result_;

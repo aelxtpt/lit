@@ -1,8 +1,5 @@
 #include "gui/GuiWorkers.hpp"
 
-#include "target/TargetBackend.hpp"
-#include "target/TargetFactory.hpp"
-
 #include <algorithm>
 #include <exception>
 #include <memory>
@@ -11,6 +8,11 @@
 
 namespace lt
 {
+
+SnapshotWorker::SnapshotWorker(TargetBackendFactory target_factory)
+    : target_factory_(std::move(target_factory))
+{
+}
 
 SnapshotWorker::~SnapshotWorker()
 {
@@ -103,7 +105,7 @@ SnapshotWorkerStatus SnapshotWorker::status() const
 
 void SnapshotWorker::run_loop()
 {
-    auto target = create_local_target_backend();
+    auto target = target_factory_();
     std::vector<ServiceUnit> cached_services;
     std::vector<StartupEntry> cached_startup;
     std::vector<SocketInfo> cached_connections;
@@ -206,6 +208,11 @@ void SnapshotWorker::run_loop()
     }
 }
 
+ProcessDetailsWorker::ProcessDetailsWorker(TargetBackendFactory target_factory)
+    : target_factory_(std::move(target_factory))
+{
+}
+
 ProcessDetailsWorker::~ProcessDetailsWorker()
 {
     stop();
@@ -277,7 +284,7 @@ ProcessDetailsWorkerStatus ProcessDetailsWorker::status() const
 
 void ProcessDetailsWorker::run_loop()
 {
-    auto target = create_local_target_backend();
+    auto target = target_factory_();
 
     while (true)
     {
@@ -324,6 +331,11 @@ void ProcessDetailsWorker::run_loop()
             last_error_ = "unknown process details error";
         }
     }
+}
+
+ServiceDetailsWorker::ServiceDetailsWorker(TargetBackendFactory target_factory)
+    : target_factory_(std::move(target_factory))
+{
 }
 
 ServiceDetailsWorker::~ServiceDetailsWorker()
@@ -399,7 +411,7 @@ ServiceDetailsWorkerStatus ServiceDetailsWorker::status() const
 
 void ServiceDetailsWorker::run_loop()
 {
-    auto target = create_local_target_backend();
+    auto target = target_factory_();
 
     while (true)
     {
