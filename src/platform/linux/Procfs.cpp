@@ -414,7 +414,7 @@ std::vector<ThreadInfo> ProcfsProvider::read_threads(Pid pid) const
         {
             continue;
         }
-        auto const tid = static_cast<Tid>(std::stoi(entry.path().filename().string()));
+        auto const tid = static_cast<Tid>(std::stoll(entry.path().filename().string()));
         auto const status = parse_key_value_lines(linux_helpers::read_lines(entry.path() / "status"));
         auto const stat_text = linux_helpers::read_text_file(entry.path() / "stat");
         ThreadInfo thread;

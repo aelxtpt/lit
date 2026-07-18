@@ -11,7 +11,7 @@ namespace lt
 {
 
 using Pid = int32_t;
-using Tid = int32_t;
+using Tid = int64_t;
 using UnitName = std::string;
 
 struct ActionResult

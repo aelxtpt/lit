@@ -4,6 +4,7 @@
 #include "platform/macos/MacDiskActions.hpp"
 #include "platform/macos/MacGpu.hpp"
 #include "platform/macos/MacLaunchd.hpp"
+#include "platform/macos/MacProcessDetails.hpp"
 #include "platform/macos/MacSensors.hpp"
 
 #include <algorithm>
@@ -945,6 +946,7 @@ ProcessDetails LocalMacBackend::read_process_details(Pid pid) const
         {
             details.info = process;
             details.fds = read_fds(pid);
+            details.threads = MacProcessDetailsProvider().read_threads(pid);
             details.sockets = read_process_sockets(process);
             details.credentials.real_uid = process.uid;
             details.credentials.effective_uid = process.uid;

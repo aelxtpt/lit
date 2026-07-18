@@ -518,7 +518,7 @@ void GuiState::draw_process_properties_modal()
                         auto const& thread = *visible_threads[static_cast<std::size_t>(i)];
                         ImGui::TableNextRow();
                         ImGui::TableSetColumnIndex(0);
-                        ImGui::Text("%d", thread.tid);
+                        ImGui::Text("%lld", static_cast<long long>(thread.tid));
                         ImGui::TableSetColumnIndex(1);
                         ImGui::TextUnformatted(thread.name.c_str());
                         ImGui::TableSetColumnIndex(2);
