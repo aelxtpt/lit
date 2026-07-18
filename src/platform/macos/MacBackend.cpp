@@ -538,6 +538,7 @@ SystemSnapshot LocalMacBackend::sample(SampleOptions const& options)
     snapshot.at = now;
     snapshot.performance = read_performance();
     assign_cpu_usage(snapshot.performance);
+    assign_disk_rates(snapshot.performance, now);
 
     auto const processes = list_process_infos();
     snapshot.processes.reserve(processes.size());
@@ -1208,6 +1209,38 @@ void LocalMacBackend::assign_cpu_usage(PerformanceSnapshot& performance)
         }
 
         previous_cpus_[cpu.id] = cpu;
+    }
+}
+
+void LocalMacBackend::assign_disk_rates(PerformanceSnapshot& performance, std::chrono::steady_clock::time_point now)
+{
+    auto const elapsed = previous_at_.time_since_epoch().count() == 0
+                                 ? std::chrono::duration<double>(0.0)
+                                 : std::chrono::duration<double>(now - previous_at_);
+    std::unordered_set<std::string> seen;
+    seen.reserve(performance.disks.size());
+
+    for (auto& disk : performance.disks)
+    {
+        if (auto const previous = previous_disks_.find(disk.name); previous != previous_disks_.end())
+        {
+            assign_macos_disk_rates(disk, previous->second, elapsed);
+        }
+
+        previous_disks_[disk.name] = disk;
+        seen.insert(disk.name);
+    }
+
+    for (auto it = previous_disks_.begin(); it != previous_disks_.end();)
+    {
+        if (!seen.contains(it->first))
+        {
+            it = previous_disks_.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
     }
 }
 

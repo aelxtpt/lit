@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cmath>
 #include <optional>
 #include <string_view>
 #include <unordered_set>
@@ -261,6 +262,43 @@ bool is_device_mount(std::string_view source)
     return source.starts_with("/dev/");
 }
 
+uint64_t sector_bytes_per_second(uint64_t current, uint64_t previous, std::chrono::duration<double> elapsed)
+{
+    if (current < previous || elapsed.count() <= 0.0)
+    {
+        return 0;
+    }
+
+    auto const bytes = static_cast<double>(current - previous) * static_cast<double>(disk_sector_size);
+    return static_cast<uint64_t>(std::llround(bytes / elapsed.count()));
+}
+
+double operations_per_second(uint64_t current, uint64_t previous, std::chrono::duration<double> elapsed)
+{
+    if (current < previous || elapsed.count() <= 0.0)
+    {
+        return 0.0;
+    }
+
+    return static_cast<double>(current - previous) / elapsed.count();
+}
+
+double average_latency_ms(uint64_t current_ops, uint64_t previous_ops, uint64_t current_ms, uint64_t previous_ms)
+{
+    if (current_ops < previous_ops || current_ms < previous_ms)
+    {
+        return 0.0;
+    }
+
+    auto const ops_delta = current_ops - previous_ops;
+    if (ops_delta == 0)
+    {
+        return 0.0;
+    }
+
+    return static_cast<double>(current_ms - previous_ms) / static_cast<double>(ops_delta);
+}
+
 } // namespace
 
 std::optional<DiskSample> mac_disk_sample_from_properties(MacDiskProperties const& properties)
@@ -284,6 +322,20 @@ std::optional<DiskSample> mac_disk_sample_from_properties(MacDiskProperties cons
     disk.model = properties.model;
     disk.vendor = properties.vendor;
     return disk;
+}
+
+void assign_macos_disk_rates(DiskSample& current,
+                             DiskSample const& previous,
+                             std::chrono::duration<double> elapsed)
+{
+    current.read_bytes_per_sec = sector_bytes_per_second(current.sectors_read, previous.sectors_read, elapsed);
+    current.write_bytes_per_sec = sector_bytes_per_second(current.sectors_written, previous.sectors_written, elapsed);
+    current.read_iops = operations_per_second(current.reads_completed, previous.reads_completed, elapsed);
+    current.write_iops = operations_per_second(current.writes_completed, previous.writes_completed, elapsed);
+    current.avg_read_latency_ms = average_latency_ms(
+            current.reads_completed, previous.reads_completed, current.read_ms, previous.read_ms);
+    current.avg_write_latency_ms = average_latency_ms(
+            current.writes_completed, previous.writes_completed, current.write_ms, previous.write_ms);
 }
 
 void append_macos_mount_disks(std::vector<DiskSample>& disks, std::vector<MountSample> const& mounts)

@@ -1,6 +1,7 @@
 #include "Test.hpp"
 #include "platform/macos/MacDisk.hpp"
 
+#include <chrono>
 #include <vector>
 
 namespace lt::test
@@ -72,6 +73,62 @@ void appends_mount_disk_fallbacks()
     require(disks[1].partition, "mac mount disk fallback should be partition");
 }
 
+void assigns_disk_rates_from_counter_deltas()
+{
+    DiskSample previous;
+    previous.sectors_read = 100;
+    previous.sectors_written = 200;
+    previous.reads_completed = 10;
+    previous.writes_completed = 20;
+    previous.read_ms = 100;
+    previous.write_ms = 200;
+
+    DiskSample current = previous;
+    current.sectors_read += 4;
+    current.sectors_written += 8;
+    current.reads_completed += 10;
+    current.writes_completed += 4;
+    current.read_ms += 50;
+    current.write_ms += 20;
+
+    assign_macos_disk_rates(current, previous, std::chrono::duration<double>(2.0));
+
+    require(current.read_bytes_per_sec == 1024, "mac disk read rate mismatch");
+    require(current.write_bytes_per_sec == 2048, "mac disk write rate mismatch");
+    require(current.read_iops == 5.0, "mac disk read iops mismatch");
+    require(current.write_iops == 2.0, "mac disk write iops mismatch");
+    require(current.avg_read_latency_ms == 5.0, "mac disk read latency mismatch");
+    require(current.avg_write_latency_ms == 5.0, "mac disk write latency mismatch");
+}
+
+void leaves_rates_zero_on_counter_reset()
+{
+    DiskSample previous;
+    previous.sectors_read = 100;
+    previous.sectors_written = 200;
+    previous.reads_completed = 10;
+    previous.writes_completed = 20;
+    previous.read_ms = 100;
+    previous.write_ms = 200;
+
+    DiskSample current;
+    current.sectors_read = 5;
+    current.sectors_written = 6;
+    current.reads_completed = 2;
+    current.writes_completed = 3;
+    current.read_ms = 10;
+    current.write_ms = 12;
+
+    assign_macos_disk_rates(current, previous, std::chrono::duration<double>(2.0));
+
+    require(current.read_bytes_per_sec == 0, "mac disk reset read rate should be zero");
+    require(current.write_bytes_per_sec == 0, "mac disk reset write rate should be zero");
+    require(current.read_iops == 0.0, "mac disk reset read iops should be zero");
+    require(current.write_iops == 0.0, "mac disk reset write iops should be zero");
+    require(current.avg_read_latency_ms == 0.0, "mac disk reset read latency should be zero");
+    require(current.avg_write_latency_ms == 0.0, "mac disk reset write latency should be zero");
+}
+
 void reads_iokit_disks()
 {
     auto const disks = MacDiskProvider().read_disks();
@@ -85,6 +142,8 @@ void mac_disk_tests(std::vector<Case>& cases)
     cases.push_back({"mac disk maps iokit properties", maps_iokit_disk_properties});
     cases.push_back({"mac disk skips anonymous iokit disk", skips_anonymous_iokit_disk});
     cases.push_back({"mac disk appends mount fallbacks", appends_mount_disk_fallbacks});
+    cases.push_back({"mac disk assigns rates from counter deltas", assigns_disk_rates_from_counter_deltas});
+    cases.push_back({"mac disk leaves rates zero on counter reset", leaves_rates_zero_on_counter_reset});
     cases.push_back({"mac disk reads iokit disks", reads_iokit_disks});
 }
 

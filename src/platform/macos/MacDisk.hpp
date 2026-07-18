@@ -2,6 +2,7 @@
 
 #include "model/Types.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -27,6 +28,9 @@ struct MacDiskProperties
 };
 
 [[nodiscard]] std::optional<DiskSample> mac_disk_sample_from_properties(MacDiskProperties const& properties);
+void assign_macos_disk_rates(DiskSample& current,
+                             DiskSample const& previous,
+                             std::chrono::duration<double> elapsed);
 void append_macos_mount_disks(std::vector<DiskSample>& disks, std::vector<MountSample> const& mounts);
 
 class MacDiskProvider

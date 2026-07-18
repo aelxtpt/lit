@@ -44,11 +44,13 @@ private:
     [[nodiscard]] ActionResult set_priority(Pid pid, int nice) const;
 
     void assign_cpu_usage(PerformanceSnapshot& performance);
+    void assign_disk_rates(PerformanceSnapshot& performance, std::chrono::steady_clock::time_point now);
     void assign_process_metrics(std::vector<ProcessRow>& rows,
                                 std::chrono::steady_clock::time_point now,
                                 uint64_t total_memory);
 
     std::unordered_map<std::string, CpuCoreSample> previous_cpus_;
+    std::unordered_map<std::string, DiskSample> previous_disks_;
     std::unordered_map<Pid, PreviousProcess> previous_processes_;
     std::chrono::steady_clock::time_point previous_at_{};
 };
