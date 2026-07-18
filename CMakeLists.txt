@@ -276,11 +276,24 @@ if(OIT_GUI_PLATFORM_SUPPORTED
     src/gui/GuiWorkers.cpp
     src/gui/UiKit.cpp)
   target_link_libraries(oit-gui PRIVATE oit_core imgui_vendor)
+  set(OIT_UI_FONT
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/JetBrainsMono-Regular.ttf")
+  set(OIT_UI_FONT_LICENSE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/licenses/JetBrainsMono-OFL.txt")
   target_compile_definitions(oit-gui PRIVATE
     OIT_INSTALL_GUI_PATH="${CMAKE_INSTALL_FULL_BINDIR}/oit-gui"
     OIT_INSTALL_ICON_PATH="${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/512x512/apps/${OIT_APP_ID}.png"
-    OIT_SOURCE_ICON_PATH="${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/hicolor/512x512/apps/${OIT_APP_ID}.png")
+    OIT_SOURCE_ICON_PATH="${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/hicolor/512x512/apps/${OIT_APP_ID}.png"
+    OIT_INSTALL_FONT_PATH="${CMAKE_INSTALL_FULL_DATADIR}/oit/fonts/JetBrainsMono-Regular.ttf"
+    OIT_SOURCE_FONT_PATH="${OIT_UI_FONT}")
   if(OIT_PLATFORM_MACOS)
+    set_source_files_properties("${OIT_UI_FONT}" PROPERTIES
+      MACOSX_PACKAGE_LOCATION "Resources/fonts")
+    set_source_files_properties("${OIT_UI_FONT_LICENSE}" PROPERTIES
+      MACOSX_PACKAGE_LOCATION "Resources/licenses")
+    target_sources(oit-gui PRIVATE
+      "${OIT_UI_FONT}"
+      "${OIT_UI_FONT_LICENSE}")
     set_target_properties(oit-gui PROPERTIES
       MACOSX_BUNDLE TRUE
       MACOSX_BUNDLE_BUNDLE_NAME "OIT"
@@ -295,7 +308,11 @@ if(OIT_GUI_PLATFORM_SUPPORTED
             RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
   else()
     install(TARGETS oit-gui RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(FILES "${OIT_UI_FONT}"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/oit/fonts")
   endif()
+  install(FILES "${OIT_UI_FONT_LICENSE}"
+          DESTINATION "${CMAKE_INSTALL_DOCDIR}/licenses")
   set(OIT_GUI_TARGET_BUILT ON)
 else()
   message(STATUS "GUI build disabled or missing SDL3/Vulkan/Dear ImGui/ImPlot dependencies.")

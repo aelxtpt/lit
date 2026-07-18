@@ -58,6 +58,8 @@ GUI target is available.
 - Polkit on Linux for privileged GUI launch and administrative actions.
 
 Dear ImGui and ImPlot are vendored as Git submodules under `third_party/`.
+The GUI bundles JetBrains Mono 2.304 under the SIL Open Font License 1.1 so its
+typography is consistent across supported platforms.
 
 ## Build
 

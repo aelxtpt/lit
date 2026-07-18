@@ -135,6 +135,14 @@ bool running_as_root()
     #define OIT_SOURCE_ICON_PATH ""
 #endif
 
+#ifndef OIT_INSTALL_FONT_PATH
+    #define OIT_INSTALL_FONT_PATH "/usr/share/oit/fonts/JetBrainsMono-Regular.ttf"
+#endif
+
+#ifndef OIT_SOURCE_FONT_PATH
+    #define OIT_SOURCE_FONT_PATH ""
+#endif
+
 constexpr const char* kAppName = "OIT";
 constexpr char const* kAppFullName = "OIT - OS Internals Toolkit";
 
@@ -209,11 +217,28 @@ SDL_Surface* load_oit_window_icon()
 
 std::vector<std::filesystem::path> font_candidate_paths()
 {
-    std::vector<std::filesystem::path> paths = {
+    std::vector<std::filesystem::path> paths;
+    if (std::string_view(OIT_SOURCE_FONT_PATH).size() > 0)
+    {
+        paths.emplace_back(OIT_SOURCE_FONT_PATH);
+    }
+    paths.emplace_back(OIT_INSTALL_FONT_PATH);
+
+    if (auto const executable = current_executable_path())
+    {
+        auto const bin_dir = std::filesystem::path(*executable).parent_path();
+#if defined(OIT_PLATFORM_MACOS)
+        paths.push_back(bin_dir.parent_path() / "Resources" / "fonts" / "JetBrainsMono-Regular.ttf");
+#else
+        paths.push_back(bin_dir.parent_path() / "share" / "oit" / "fonts" / "JetBrainsMono-Regular.ttf");
+#endif
+    }
+
+    paths.insert(paths.end(), {
             "/usr/share/fonts/jetbrains-mono-nerd-fonts/JetBrainsMonoNerdFont-Regular.ttf",
             "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
             "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf",
-    };
+    });
 
 #if defined(OIT_PLATFORM_MACOS)
     paths.emplace_back("/System/Library/Fonts/SFNSMono.ttf");
