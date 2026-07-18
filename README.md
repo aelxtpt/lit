@@ -14,7 +14,7 @@ GUI target is available.
   signals, priority changes, performance, launchd inventory and safe
   start/stop/restart/enable/disable actions, startup plist inventory and
   launchd enable/disable actions, mounts, network interfaces, and socket
-  inventory. Linux-only
+  inventory, plus filesystem sync for disk actions. Linux-only
   concepts such as cgroup freezer, Linux eBPF collectors, and Linux-style CPU
   affinity are reported as unsupported capabilities.
 
@@ -31,7 +31,9 @@ GUI target is available.
   entries, and macOS LaunchAgent/LaunchDaemon plists.
 - Network connection inventory with process ownership where supported.
 - Disk workspace with mounts, devices, process I/O, manual usage analysis, and
-  expandable largest-item trees where supported.
+  expandable largest-item trees where supported. Disk actions are platform
+  specific; macOS supports filesystem sync and reports Linux-only actions as
+  unsupported.
 - Global events tab with action history, timestamps, status, copy, and export.
 - Optional Linux eBPF collectors when libbpf, bpftool, clang, and kernel BTF are
   available.

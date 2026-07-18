@@ -49,6 +49,8 @@
 - Performance snapshot from Mach, `sysctl`, `getmntinfo`, and `getifaddrs`:
   CPU, load, memory, swap, mounts, disk placeholders, network interfaces,
   uptime when permitted, OS version, and kernel version.
+- Disk action support for filesystem sync; Linux-specific fstrim and
+  drop-caches actions return explicit unsupported results.
 - launchd user service inventory through `launchctl list`, with safe
   start/stop/restart/reload/enable/disable actions through `launchctl`.
 - Startup inventory from system and user LaunchAgent/LaunchDaemon plist
@@ -59,8 +61,9 @@
 
 - macOS startup plist editing needs proper plist parsing/writing before being
   exposed as an action.
-- Linux eBPF, Linux cgroup freezer, and Linux-style CPU affinity have no direct
-  macOS equivalent and remain capability-gated.
+- Linux eBPF, Linux cgroup freezer, Linux-style CPU affinity, fstrim, and
+  drop-caches have no direct macOS equivalent and remain capability-gated or
+  return explicit unsupported results.
 - macOS sensors and GPU telemetry require a separate IOKit/SMC-oriented backend.
 
 ## Packaging

@@ -1,6 +1,7 @@
 #include "platform/macos/MacBackend.hpp"
 
 #include "core/Severity.hpp"
+#include "platform/macos/MacDiskActions.hpp"
 #include "platform/macos/MacLaunchd.hpp"
 
 #include <algorithm>
@@ -505,6 +506,7 @@ TargetCapabilities LocalMacBackend::capabilities() const
     capabilities.process_priority = true;
     capabilities.performance = true;
     capabilities.disks = true;
+    capabilities.disk_actions = true;
     capabilities.services = true;
     capabilities.service_actions = true;
     capabilities.startup_entries = true;
@@ -1034,6 +1036,11 @@ ActionResult LocalMacBackend::run_service_action(TargetServiceActionRequest cons
 ActionResult LocalMacBackend::run_startup_action(TargetStartupActionRequest const& request) const
 {
     return run_launchd_startup_action(request);
+}
+
+ActionResult LocalMacBackend::run_disk_action(TargetDiskAction action) const
+{
+    return run_macos_disk_action(action);
 }
 
 ActionResult LocalMacBackend::send_signal(Pid pid, int signal, char const* name) const

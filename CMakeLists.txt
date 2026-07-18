@@ -160,6 +160,7 @@ if(OIT_PLATFORM_LINUX)
 elseif(OIT_PLATFORM_MACOS)
   list(APPEND OIT_PLATFORM_SOURCES
     src/platform/macos/MacBackend.cpp
+    src/platform/macos/MacDiskActions.cpp
     src/platform/macos/MacLaunchd.cpp)
 endif()
 
@@ -300,6 +301,7 @@ if(OIT_BUILD_TESTS)
 
   if(OIT_PLATFORM_MACOS)
     list(APPEND OIT_TEST_SOURCES
+      tests/unit/test_mac_disk_actions.cpp
       tests/unit/test_mac_launchd.cpp)
   endif()
 
@@ -443,6 +445,8 @@ if(OIT_CLANG_FORMAT)
     src/platform/linux/Systemd.hpp
     src/platform/macos/MacBackend.cpp
     src/platform/macos/MacBackend.hpp
+    src/platform/macos/MacDiskActions.cpp
+    src/platform/macos/MacDiskActions.hpp
     src/platform/macos/MacLaunchd.cpp
     src/platform/macos/MacLaunchd.hpp
     src/target/TargetBackend.cpp
@@ -463,6 +467,7 @@ if(OIT_CLANG_FORMAT)
     tests/unit/test_desktop_entries.cpp
     tests/unit/test_gui_disk_usage.cpp
     tests/unit/test_gui_hostname_resolver.cpp
+    tests/unit/test_mac_disk_actions.cpp
     tests/unit/test_mac_launchd.cpp
     tests/unit/test_main.cpp
     tests/unit/test_procfs.cpp

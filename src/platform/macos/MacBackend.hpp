@@ -20,6 +20,7 @@ public:
     read_service_details(UnitName const& name, std::string scope = "system", std::size_t journal_lines = 80) const override;
     [[nodiscard]] ActionResult run_service_action(TargetServiceActionRequest const& request) const override;
     [[nodiscard]] ActionResult run_startup_action(TargetStartupActionRequest const& request) const override;
+    [[nodiscard]] ActionResult run_disk_action(TargetDiskAction action) const override;
 
 private:
     struct PreviousProcess
