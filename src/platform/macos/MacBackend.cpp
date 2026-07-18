@@ -1,6 +1,7 @@
 #include "platform/macos/MacBackend.hpp"
 
 #include "core/Severity.hpp"
+#include "platform/macos/MacDisk.hpp"
 #include "platform/macos/MacDiskActions.hpp"
 #include "platform/macos/MacGpu.hpp"
 #include "platform/macos/MacLaunchd.hpp"
@@ -29,7 +30,6 @@
 #include <netinet/in.h>
 #include <optional>
 #include <pwd.h>
-#include <set>
 #include <signal.h>
 #include <sstream>
 #include <string_view>
@@ -653,21 +653,8 @@ PerformanceSnapshot LocalMacBackend::read_performance() const
         snapshot.mounts.push_back(std::move(mount));
     }
 
-    std::set<std::string> disk_names;
-    for (auto const& mount : snapshot.mounts)
-    {
-        if (mount.source.empty() || disk_names.contains(mount.source))
-        {
-            continue;
-        }
-
-        disk_names.insert(mount.source);
-        DiskSample disk;
-        disk.name = mount.source;
-        disk.size_bytes = mount.total_bytes;
-        disk.partition = true;
-        snapshot.disks.push_back(std::move(disk));
-    }
+    snapshot.disks = MacDiskProvider().read_disks();
+    append_macos_mount_disks(snapshot.disks, snapshot.mounts);
 
     ifaddrs* interfaces = nullptr;
     if (getifaddrs(&interfaces) == 0)

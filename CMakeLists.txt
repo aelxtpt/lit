@@ -161,6 +161,7 @@ if(OIT_PLATFORM_LINUX)
 elseif(OIT_PLATFORM_MACOS)
   list(APPEND OIT_PLATFORM_SOURCES
     src/platform/macos/MacBackend.cpp
+    src/platform/macos/MacDisk.cpp
     src/platform/macos/MacDiskActions.cpp
     src/platform/macos/MacGpu.cpp
     src/platform/macos/MacProcessDetails.cpp
@@ -328,6 +329,7 @@ if(OIT_BUILD_TESTS)
   if(OIT_PLATFORM_MACOS)
     list(APPEND OIT_TEST_SOURCES
       tests/unit/test_mac_disk_actions.cpp
+      tests/unit/test_mac_disk.cpp
       tests/unit/test_mac_gpu.cpp
       tests/unit/test_mac_process_details.cpp
       tests/unit/test_mac_sensors.cpp
@@ -476,6 +478,8 @@ if(OIT_CLANG_FORMAT)
     src/platform/linux/Systemd.hpp
     src/platform/macos/MacBackend.cpp
     src/platform/macos/MacBackend.hpp
+    src/platform/macos/MacDisk.cpp
+    src/platform/macos/MacDisk.hpp
     src/platform/macos/MacDiskActions.cpp
     src/platform/macos/MacDiskActions.hpp
     src/platform/macos/MacGpu.cpp

@@ -51,8 +51,8 @@
 - Process actions: terminate, kill, stop, resume, process group signals, process
   tree signals, and nice/priority changes.
 - Performance snapshot from Mach, `sysctl`, `getmntinfo`, and `getifaddrs`:
-  CPU, load, memory, swap, mounts, disk placeholders, network interfaces,
-  uptime when permitted, OS version, and kernel version.
+  CPU, load, memory, swap, mounts, IOKit block-storage disk statistics,
+  network interfaces, uptime when permitted, OS version, and kernel version.
 - GPU inventory and current utilization from IOKit `IOAccelerator`
   performance statistics when exposed by the driver.
 - Power-source temperature sensors through IOPowerSources when the hardware
