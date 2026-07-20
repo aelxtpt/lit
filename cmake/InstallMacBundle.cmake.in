@@ -1,0 +1,17 @@
+set(bundle "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/oit-gui.app")
+if(NOT EXISTS "${bundle}")
+  message(FATAL_ERROR "OIT macOS bundle was not installed at ${bundle}")
+endif()
+
+include(BundleUtilities)
+
+set(runtime_search_dirs "@OIT_MACOS_RUNTIME_SEARCH_DIRS@")
+fixup_bundle("${bundle}" "" "${runtime_search_dirs}")
+
+execute_process(
+  COMMAND /usr/bin/codesign --force --deep --sign - "${bundle}"
+  RESULT_VARIABLE codesign_result
+  ERROR_VARIABLE codesign_error)
+if(NOT codesign_result EQUAL 0)
+  message(FATAL_ERROR "Failed to ad-hoc sign ${bundle}: ${codesign_error}")
+endif()

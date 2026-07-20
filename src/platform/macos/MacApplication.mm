@@ -12,6 +12,37 @@ namespace
 
 constexpr char const* elevated_gui_environment = "OIT_MACOS_ELEVATED_GUI";
 
+void configure_bundled_vulkan_driver()
+{
+    NSString* resource_path = [[NSBundle mainBundle] resourcePath];
+    if (resource_path == nil)
+    {
+        return;
+    }
+
+    NSString* driver_path = [resource_path
+            stringByAppendingPathComponent:@"molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json"];
+    if (![[NSFileManager defaultManager] fileExistsAtPath:driver_path])
+    {
+        return;
+    }
+
+    char const* file_system_path = [driver_path fileSystemRepresentation];
+    if (file_system_path == nullptr)
+    {
+        return;
+    }
+
+    if (std::getenv("VK_DRIVER_FILES") == nullptr)
+    {
+        setenv("VK_DRIVER_FILES", file_system_path, 0);
+    }
+    if (std::getenv("VK_ICD_FILENAMES") == nullptr)
+    {
+        setenv("VK_ICD_FILENAMES", file_system_path, 0);
+    }
+}
+
 void activate_elevated_gui()
 {
     NSString* bundle_identifier = [[NSBundle mainBundle] bundleIdentifier];
@@ -83,6 +114,8 @@ void configure_macos_application()
 {
     @autoreleasepool
     {
+        configure_bundled_vulkan_driver();
+
         if (std::getenv(elevated_gui_environment) == nullptr)
         {
             return;

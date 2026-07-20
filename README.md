@@ -157,13 +157,16 @@ cpack --config build-release/CPackConfig.cmake -G DEB
 
 On macOS, the default CPack generators emit TGZ and ZIP archives for the CLI
 install tree. When the optional GUI dependencies are present and `oit-gui.app`
-is built, the macOS CPack config also enables the DragNDrop DMG generator:
+is built, create the distributable DMG with:
 
 ```sh
 cpack --config build-release/CPackConfig.cmake -G TGZ
 cpack --config build-release/CPackConfig.cmake -G ZIP
-cpack --config build-release/CPackConfig.cmake -G DragNDrop
+BUILD_DIR=build-release OUTPUT_DIR=dist packaging/make-dmg.sh
 ```
+
+The DMG helper bundles SDL3, the Vulkan loader, and MoltenVK, ad-hoc signs the
+application, and creates the standard `OIT.app` plus `Applications` layout.
 
 On Fedora, build and install the RPM with:
 

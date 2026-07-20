@@ -5,6 +5,8 @@ project(OIT
   DESCRIPTION "OS Internals Toolkit"
   LANGUAGES CXX)
 
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/oit-version.txt" "${PROJECT_VERSION}\n")
+
 if(APPLE)
   enable_language(OBJCXX)
 endif()
@@ -231,7 +233,9 @@ if(OIT_PLATFORM_LINUX OR OIT_PLATFORM_MACOS)
 endif()
 
 set(OIT_GUI_SDL_TARGET)
-if(TARGET PkgConfig::SDL3)
+if(OIT_FETCH_SDL3 AND TARGET SDL3::SDL3-static)
+  set(OIT_GUI_SDL_TARGET SDL3::SDL3-static)
+elseif(TARGET PkgConfig::SDL3)
   set(OIT_GUI_SDL_TARGET PkgConfig::SDL3)
 elseif(TARGET SDL3::SDL3)
   set(OIT_GUI_SDL_TARGET SDL3::SDL3)
@@ -293,6 +297,23 @@ if(OIT_GUI_PLATFORM_SUPPORTED
     OIT_INSTALL_FONT_PATH="${CMAKE_INSTALL_FULL_DATADIR}/oit/fonts/JetBrainsMono-Regular.ttf"
     OIT_SOURCE_FONT_PATH="${OIT_UI_FONT}")
   if(OIT_PLATFORM_MACOS)
+    set(OIT_MACOS_MOLTENVK_ROOT "" CACHE PATH
+        "MoltenVK prefix containing lib/libMoltenVK.dylib and etc/vulkan/icd.d/MoltenVK_icd.json")
+    if(NOT OIT_MACOS_MOLTENVK_ROOT)
+      find_path(OIT_MACOS_MOLTENVK_ROOT_AUTO
+        NAMES etc/vulkan/icd.d/MoltenVK_icd.json
+        HINTS
+          /opt/homebrew/opt/molten-vk
+          /usr/local/opt/molten-vk
+        NO_DEFAULT_PATH)
+      if(OIT_MACOS_MOLTENVK_ROOT_AUTO)
+        set(OIT_MACOS_MOLTENVK_ROOT "${OIT_MACOS_MOLTENVK_ROOT_AUTO}"
+            CACHE PATH
+            "MoltenVK prefix containing lib/libMoltenVK.dylib and etc/vulkan/icd.d/MoltenVK_icd.json"
+            FORCE)
+      endif()
+    endif()
+
     set(OIT_MACOS_BUNDLE_ICON
         "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/macos/OIT.icns")
     set(OIT_MACOS_RUNTIME_ICON
@@ -319,12 +340,39 @@ if(OIT_GUI_PLATFORM_SUPPORTED
       MACOSX_BUNDLE_ICON_FILE "OIT.icns"
       MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
       MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
+
+    set(OIT_MACOS_RUNTIME_SEARCH_DIRS
+      /opt/homebrew/opt/sdl3/lib
+      /opt/homebrew/opt/vulkan-loader/lib
+      /usr/local/opt/sdl3/lib
+      /usr/local/opt/vulkan-loader/lib)
+
+    if(OIT_MACOS_MOLTENVK_ROOT
+        AND EXISTS "${OIT_MACOS_MOLTENVK_ROOT}/lib/libMoltenVK.dylib"
+        AND EXISTS "${OIT_MACOS_MOLTENVK_ROOT}/etc/vulkan/icd.d/MoltenVK_icd.json")
+      set(OIT_MACOS_BUNDLE_MOLTENVK ON)
+    else()
+      message(WARNING
+        "MoltenVK was not found. The macOS bundle will require a system Vulkan driver.")
+    endif()
+
+    configure_file(
+      cmake/InstallMacBundle.cmake.in
+      "${CMAKE_CURRENT_BINARY_DIR}/InstallMacBundle.cmake"
+      @ONLY)
   endif()
   oit_apply_warnings(oit-gui)
   if(OIT_PLATFORM_MACOS)
     install(TARGETS oit-gui
             BUNDLE DESTINATION "."
             RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    if(OIT_MACOS_BUNDLE_MOLTENVK)
+      install(FILES "${OIT_MACOS_MOLTENVK_ROOT}/lib/libMoltenVK.dylib"
+              DESTINATION "oit-gui.app/Contents/Resources/molten-vk/lib")
+      install(FILES "${OIT_MACOS_MOLTENVK_ROOT}/etc/vulkan/icd.d/MoltenVK_icd.json"
+              DESTINATION "oit-gui.app/Contents/Resources/molten-vk/etc/vulkan/icd.d")
+    endif()
+    install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/InstallMacBundle.cmake")
   else()
     install(TARGETS oit-gui RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
     install(FILES "${OIT_UI_FONT}"
@@ -620,6 +668,8 @@ if(OIT_PLATFORM_MACOS)
     list(APPEND CPACK_GENERATOR "DragNDrop")
   endif()
 else()
+  set(CPACK_PACKAGE_FILE_NAME
+      "oit-${PROJECT_VERSION}-linux-${CMAKE_SYSTEM_PROCESSOR}")
   set(CPACK_GENERATOR "TGZ")
 endif()
 
@@ -628,9 +678,13 @@ if(OIT_PLATFORM_LINUX)
   set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
   set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
   set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+  set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+  set(CPACK_DEBIAN_PACKAGE_DEPENDS "policykit-1")
 
   set(CPACK_RPM_PACKAGE_LICENSE "Apache-2.0")
   set(CPACK_RPM_PACKAGE_GROUP "Applications/System")
+  set(CPACK_RPM_PACKAGE_RELEASE 1)
+  set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
   set(CPACK_RPM_PACKAGE_REQUIRES "polkit")
 endif()
 
