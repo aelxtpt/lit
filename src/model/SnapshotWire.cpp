@@ -424,8 +424,9 @@ bool parse_sensor(std::vector<std::string> const& fields, SystemSnapshot& snapsh
 
 bool parse_gpu(std::vector<std::string> const& fields, SystemSnapshot& snapshot, std::string& error)
 {
-    if (!require_fields(fields, 8, error))
+    if (fields.size() != 8 && fields.size() != 9)
     {
+        error = "invalid GPU field count: expected 8 or 9, got " + std::to_string(fields.size());
         return false;
     }
 
@@ -436,6 +437,10 @@ bool parse_gpu(std::vector<std::string> const& fields, SystemSnapshot& snapshot,
     gpu.driver = fields[4];
     if (!parse_field(fields, 5, gpu.usage_percent, error) || !parse_field(fields, 6, gpu.vram_used_bytes, error) ||
         !parse_field(fields, 7, gpu.vram_total_bytes, error))
+    {
+        return false;
+    }
+    if (fields.size() >= 9 && !parse_field(fields, 8, gpu.usage_available, error))
     {
         return false;
     }
@@ -799,7 +804,8 @@ void write_snapshot_wire(SystemSnapshot const& snapshot, std::ostream& out)
                    gpu.driver,
                    number(gpu.usage_percent),
                    number(gpu.vram_used_bytes),
-                   number(gpu.vram_total_bytes)});
+                   number(gpu.vram_total_bytes),
+                   boolean(gpu.usage_available)});
     }
 
     write_row(out,

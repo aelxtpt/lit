@@ -24,6 +24,11 @@ struct AppConfig
     std::string startup_view_mode = "table";
     std::string connection_view_mode = "table";
     bool resolve_hostnames = false;
+    bool menubar_cpu = false;
+    bool menubar_memory = false;
+    bool menubar_gpu = false;
+    bool menubar_network = false;
+    bool keep_running_in_menubar = true;
     std::vector<std::string> visible_process_columns;
 };
 

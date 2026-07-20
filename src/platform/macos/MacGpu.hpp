@@ -17,6 +17,7 @@ struct MacGpuDeviceProperties
     std::string driver;
     uint32_t vendor_id = 0;
     double usage_percent = 0.0;
+    bool usage_available = false;
     uint64_t memory_used_bytes = 0;
     uint64_t memory_total_bytes = 0;
 };

@@ -281,6 +281,7 @@ if(OIT_GUI_PLATFORM_SUPPORTED
     src/gui/GuiApp.cpp
     src/gui/GuiDiskUsage.cpp
     src/gui/GuiHostnameResolver.cpp
+    src/gui/MenuBarMetrics.cpp
     src/gui/GuiPrivileges.cpp
     src/gui/GuiTarget.cpp
     src/gui/GuiWorkers.cpp
@@ -392,6 +393,7 @@ if(OIT_BUILD_TESTS)
   set(OIT_TEST_SOURCES
     src/gui/GuiDiskUsage.cpp
     src/gui/GuiHostnameResolver.cpp
+    src/gui/MenuBarMetrics.cpp
     src/gui/GuiPrivileges.cpp
     src/gui/GuiTarget.cpp
     tests/unit/test_main.cpp
@@ -402,6 +404,7 @@ if(OIT_BUILD_TESTS)
     tests/unit/test_gui_hostname_resolver.cpp
     tests/unit/test_gui_privileges.cpp
     tests/unit/test_gui_target.cpp
+    tests/unit/test_menu_bar_metrics.cpp
     tests/unit/test_process_details_wire.cpp
     tests/unit/test_service_details_wire.cpp
     tests/unit/test_severity.cpp

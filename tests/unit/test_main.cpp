@@ -18,6 +18,7 @@ void mac_gpu_tests(std::vector<Case>& cases);
 void mac_launchd_tests(std::vector<Case>& cases);
 void mac_process_details_tests(std::vector<Case>& cases);
 void mac_sensors_tests(std::vector<Case>& cases);
+void menu_bar_metrics_tests(std::vector<Case>& cases);
 void process_details_wire_tests(std::vector<Case>& cases);
 void procfs_tests(std::vector<Case>& cases);
 void service_details_wire_tests(std::vector<Case>& cases);
@@ -38,6 +39,7 @@ int main()
     lt::test::gui_hostname_resolver_tests(cases);
     lt::test::gui_privilege_tests(cases);
     lt::test::gui_target_tests(cases);
+    lt::test::menu_bar_metrics_tests(cases);
     lt::test::process_details_wire_tests(cases);
     lt::test::service_details_wire_tests(cases);
     lt::test::severity_tests(cases);

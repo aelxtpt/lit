@@ -37,6 +37,11 @@ void saves_and_loads_gui_preferences()
     config.startup_view_mode = "source";
     config.connection_view_mode = "process";
     config.resolve_hostnames = true;
+    config.menubar_cpu = true;
+    config.menubar_memory = true;
+    config.menubar_gpu = true;
+    config.menubar_network = true;
+    config.keep_running_in_menubar = false;
 
     store.save(config);
     auto const loaded = store.load();
@@ -55,6 +60,11 @@ void saves_and_loads_gui_preferences()
     require(loaded.startup_view_mode == "source", "startup_view_mode did not round-trip");
     require(loaded.connection_view_mode == "process", "connection_view_mode did not round-trip");
     require(loaded.resolve_hostnames, "resolve_hostnames did not round-trip");
+    require(loaded.menubar_cpu, "menubar_cpu did not round-trip");
+    require(loaded.menubar_memory, "menubar_memory did not round-trip");
+    require(loaded.menubar_gpu, "menubar_gpu did not round-trip");
+    require(loaded.menubar_network, "menubar_network did not round-trip");
+    require(!loaded.keep_running_in_menubar, "keep_running_in_menubar did not round-trip");
 
     std::filesystem::remove_all(dir);
 }
@@ -100,6 +110,16 @@ void save_supports_plain_relative_file_path()
     std::filesystem::remove(path);
 }
 
+void menu_bar_defaults_are_opt_in()
+{
+    AppConfig const config;
+    require(!config.menubar_cpu, "CPU menu bar widget should default to hidden");
+    require(!config.menubar_memory, "memory menu bar widget should default to hidden");
+    require(!config.menubar_gpu, "GPU menu bar widget should default to hidden");
+    require(!config.menubar_network, "network menu bar widget should default to hidden");
+    require(config.keep_running_in_menubar, "menu bar residency should default to enabled");
+}
+
 } // namespace
 
 void config_tests(std::vector<Case>& cases)
@@ -107,6 +127,7 @@ void config_tests(std::vector<Case>& cases)
     cases.push_back({"config saves and loads gui preferences", saves_and_loads_gui_preferences});
     cases.push_back({"config keeps defaults for malformed values", load_keeps_defaults_for_malformed_values});
     cases.push_back({"config saves to plain relative file path", save_supports_plain_relative_file_path});
+    cases.push_back({"config menu bar defaults are opt in", menu_bar_defaults_are_opt_in});
 }
 
 } // namespace lt::test

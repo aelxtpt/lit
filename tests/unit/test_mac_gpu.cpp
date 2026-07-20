@@ -24,6 +24,7 @@ void builds_gpu_samples_from_iokit_properties()
     properties.driver = "com.apple.AGXG16G";
     properties.vendor_id = 0x106b;
     properties.usage_percent = 125.0;
+    properties.usage_available = true;
     properties.memory_used_bytes = 64;
     properties.memory_total_bytes = 128;
 
@@ -33,6 +34,7 @@ void builds_gpu_samples_from_iokit_properties()
     require(sample.device == "Apple M4", "GPU device mismatch");
     require(sample.driver == "com.apple.AGXG16G", "GPU driver mismatch");
     require(sample.usage_percent == 100.0, "GPU usage should be clamped");
+    require(sample.usage_available, "GPU usage availability mismatch");
     require(sample.vram_used_bytes == 64, "GPU memory used mismatch");
     require(sample.vram_total_bytes == 128, "GPU memory total mismatch");
 }
@@ -46,6 +48,7 @@ void falls_back_to_iokit_class_for_device_name()
     auto const sample = mac_gpu_sample_from_properties(properties, 0);
     require(sample.device == "IOAccelerator", "GPU device fallback mismatch");
     require(sample.usage_percent == 0.0, "negative GPU usage should be clamped");
+    require(!sample.usage_available, "missing GPU usage should remain unavailable");
 }
 
 } // namespace

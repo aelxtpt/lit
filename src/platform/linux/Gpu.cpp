@@ -2,7 +2,9 @@
 
 #include "platform/linux/LinuxHelpers.hpp"
 
+#include <algorithm>
 #include <filesystem>
+#include <optional>
 
 namespace lt
 {
@@ -33,6 +35,23 @@ uint64_t read_u64_file(std::filesystem::path const& path)
     return linux_helpers::parse_u64(text).value_or(0);
 }
 
+std::optional<double> read_percent_file(std::filesystem::path const& path)
+{
+    auto const text = linux_helpers::read_text_file(path);
+    if (!text)
+    {
+        return std::nullopt;
+    }
+
+    auto const value = linux_helpers::parse_u64(linux_helpers::trim(*text));
+    if (!value)
+    {
+        return std::nullopt;
+    }
+
+    return std::clamp(static_cast<double>(*value), 0.0, 100.0);
+}
+
 } // namespace
 
 GpuProvider::GpuProvider(std::filesystem::path drm_root) : drm_root_(std::move(drm_root)) {}
@@ -58,6 +77,11 @@ std::vector<GpuSample> GpuProvider::read_gpus() const
         gpu.vendor = vendor_name(vendor_id);
         gpu.device = device_id;
         gpu.driver = std::filesystem::path(driver).filename().string();
+        if (auto const usage = read_percent_file(device_path / "gpu_busy_percent"))
+        {
+            gpu.usage_percent = *usage;
+            gpu.usage_available = true;
+        }
         gpu.vram_used_bytes = read_u64_file(device_path / "mem_info_vram_used");
         gpu.vram_total_bytes = read_u64_file(device_path / "mem_info_vram_total");
         gpus.push_back(std::move(gpu));

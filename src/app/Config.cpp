@@ -145,6 +145,26 @@ AppConfig ConfigStore::load() const
             {
                 config.resolve_hostnames = parse_bool(value, config.resolve_hostnames);
             }
+            else if (key == "menubar_cpu")
+            {
+                config.menubar_cpu = parse_bool(value, config.menubar_cpu);
+            }
+            else if (key == "menubar_memory")
+            {
+                config.menubar_memory = parse_bool(value, config.menubar_memory);
+            }
+            else if (key == "menubar_gpu")
+            {
+                config.menubar_gpu = parse_bool(value, config.menubar_gpu);
+            }
+            else if (key == "menubar_network")
+            {
+                config.menubar_network = parse_bool(value, config.menubar_network);
+            }
+            else if (key == "keep_running_in_menubar")
+            {
+                config.keep_running_in_menubar = parse_bool(value, config.keep_running_in_menubar);
+            }
         }
         catch (...)
         {
@@ -178,6 +198,11 @@ void ConfigStore::save(AppConfig const& config) const
     out << "startup_view_mode = \"" << config.startup_view_mode << "\"\n";
     out << "connection_view_mode = \"" << config.connection_view_mode << "\"\n";
     out << "resolve_hostnames = " << (config.resolve_hostnames ? "true" : "false") << "\n";
+    out << "menubar_cpu = " << (config.menubar_cpu ? "true" : "false") << "\n";
+    out << "menubar_memory = " << (config.menubar_memory ? "true" : "false") << "\n";
+    out << "menubar_gpu = " << (config.menubar_gpu ? "true" : "false") << "\n";
+    out << "menubar_network = " << (config.menubar_network ? "true" : "false") << "\n";
+    out << "keep_running_in_menubar = " << (config.keep_running_in_menubar ? "true" : "false") << "\n";
 }
 
 } // namespace lt

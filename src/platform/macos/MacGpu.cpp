@@ -176,20 +176,20 @@ std::optional<uint64_t> cf_u64_value(CFTypeRef value)
     return std::nullopt;
 }
 
-double cf_double_value(CFTypeRef value)
+std::optional<double> cf_double_value(CFTypeRef value)
 {
     if (value == nullptr || CFGetTypeID(value) != CFNumberGetTypeID())
     {
-        return 0.0;
+        return std::nullopt;
     }
 
     double number = 0.0;
     if (!CFNumberGetValue(static_cast<CFNumberRef>(value), kCFNumberDoubleType, &number))
     {
-        return 0.0;
+        return std::nullopt;
     }
 
-    return std::isfinite(number) ? number : 0.0;
+    return std::isfinite(number) ? std::optional<double>(number) : std::nullopt;
 }
 
 CfObject copy_property(io_registry_entry_t entry, CFStringRef key)
@@ -225,7 +225,11 @@ std::optional<MacGpuDeviceProperties> properties_from_service(io_registry_entry_
     if (stats.get() != nullptr && CFGetTypeID(stats.get()) == CFDictionaryGetTypeID())
     {
         auto const dict = static_cast<CFDictionaryRef>(stats.get());
-        properties.usage_percent = cf_double_value(CFDictionaryGetValue(dict, CFSTR("Device Utilization %")));
+        if (auto const usage = cf_double_value(CFDictionaryGetValue(dict, CFSTR("Device Utilization %"))))
+        {
+            properties.usage_percent = *usage;
+            properties.usage_available = true;
+        }
         properties.memory_used_bytes =
                 cf_u64_value(CFDictionaryGetValue(dict, CFSTR("In use system memory"))).value_or(0);
         properties.memory_total_bytes =
@@ -277,6 +281,7 @@ GpuSample mac_gpu_sample_from_properties(MacGpuDeviceProperties const& propertie
     gpu.device = properties.model.empty() ? properties.io_class : properties.model;
     gpu.driver = properties.driver;
     gpu.usage_percent = std::clamp(properties.usage_percent, 0.0, 100.0);
+    gpu.usage_available = properties.usage_available;
     gpu.vram_used_bytes = properties.memory_used_bytes;
     gpu.vram_total_bytes = properties.memory_total_bytes;
     return gpu;

@@ -32,6 +32,14 @@ SystemSnapshot sample_snapshot()
                                                        .used_percent = 40.0});
     snapshot.performance.networks.push_back(
             NetworkInterfaceSample{.name = "eth0", .rx_bytes = 10, .tx_bytes = 20, .up = true});
+    snapshot.performance.gpus.push_back(GpuSample{.card = "card0",
+                                                   .vendor = "AMD",
+                                                   .device = "demo",
+                                                   .driver = "amdgpu",
+                                                   .usage_percent = 42.0,
+                                                   .usage_available = true,
+                                                   .vram_used_bytes = 256,
+                                                   .vram_total_bytes = 1024});
     snapshot.bpf.available = true;
     snapshot.bpf.loaded = true;
     snapshot.bpf.status = "loaded\nok";
@@ -104,6 +112,8 @@ void round_trips_snapshot_wire()
     require(parsed->performance.mounts.size() == 1 && parsed->performance.mounts[0].mount_point == "/",
             "mount mismatch");
     require(parsed->performance.networks.size() == 1 && parsed->performance.networks[0].up, "network mismatch");
+    require(parsed->performance.gpus.size() == 1 && parsed->performance.gpus[0].usage_available,
+            "gpu usage availability mismatch");
     require(parsed->bpf.status == "loaded\nok", "bpf status escape mismatch");
     require(parsed->bpf.collectors.size() == 2 && parsed->bpf.collectors[1] == "net", "bpf collectors mismatch");
     require(parsed->processes.size() == 1 && parsed->processes[0].info.pid == 42, "process mismatch");
@@ -124,12 +134,24 @@ void rejects_invalid_snapshot_wire()
     require(error == "invalid snapshot wire header", "invalid header message mismatch");
 }
 
+void accepts_legacy_gpu_rows_without_usage_availability()
+{
+    std::string error;
+    auto const parsed = parse_snapshot_wire(
+            "OIT-SNAPSHOT-V1\nGPU\tcard0\tNVIDIA\tdemo\tnvidia\t0\t0\t0\n", error);
+
+    require(parsed.has_value(), "legacy GPU row should parse: " + error);
+    require(parsed->performance.gpus.size() == 1, "legacy GPU row missing");
+    require(!parsed->performance.gpus[0].usage_available, "legacy GPU usage should be unavailable");
+}
+
 } // namespace
 
 void snapshot_wire_tests(std::vector<Case>& cases)
 {
     cases.push_back({"snapshot wire round trips", round_trips_snapshot_wire});
     cases.push_back({"snapshot wire rejects invalid header", rejects_invalid_snapshot_wire});
+    cases.push_back({"snapshot wire accepts legacy gpu rows", accepts_legacy_gpu_rows_without_usage_availability});
 }
 
 } // namespace lt::test
