@@ -1,0 +1,332 @@
+name: Build release packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+
+jobs:
+  macos:
+    name: macOS ${{ matrix.architecture }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            architecture: arm64
+          - runner: macos-15-intel
+            architecture: x86_64
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install build dependencies
+        run: brew install ninja sdl3 vulkan-loader molten-vk
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-release -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix sdl3);$(brew --prefix vulkan-loader)" \
+            -DOIT_MACOS_MOLTENVK_ROOT="$(brew --prefix molten-vk)"
+
+      - name: Verify release version
+        if: github.ref_type == 'tag'
+        run: packaging/verify-release-version.sh build-release "$GITHUB_REF_NAME"
+
+      - name: Build and test
+        run: |
+          cmake --build build-release
+          ctest --test-dir build-release --output-on-failure
+
+      - name: Create DMG
+        run: BUILD_DIR=build-release OUTPUT_DIR=dist packaging/make-dmg.sh
+
+      - name: Validate DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/*.dmg)
+          [[ ${#packages[@]} -eq 1 ]]
+
+          mount_point="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_point" "${packages[0]}"
+          trap 'hdiutil detach "$mount_point"' EXIT
+
+          app="$mount_point/OIT.app"
+          test -d "$app"
+          test -L "$mount_point/Applications"
+          test -f "$app/Contents/Resources/molten-vk/lib/libMoltenVK.dylib"
+          test -f "$app/Contents/Resources/molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json"
+          codesign --verify --deep --strict --verbose=2 "$app"
+
+          if otool -L "$app/Contents/MacOS/oit-gui" | grep -E '/opt/homebrew|/usr/local'; then
+            echo "The packaged application still references Homebrew libraries" >&2
+            exit 1
+          fi
+
+      - name: Upload macOS package
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-macos-${{ matrix.architecture }}
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  debian:
+    name: Debian, AppImage and Linux archive
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            appstream \
+            bpftool \
+            build-essential \
+            clang \
+            cmake \
+            curl \
+            desktop-file-utils \
+            file \
+            libasound2-dev \
+            libbpf-dev \
+            libdbus-1-dev \
+            libdrm-dev \
+            libegl1-mesa-dev \
+            libgbm-dev \
+            libgl-dev \
+            libibus-1.0-dev \
+            libpulse-dev \
+            libsystemd-dev \
+            libudev-dev \
+            libvulkan-dev \
+            libwayland-dev \
+            libx11-dev \
+            libxcursor-dev \
+            libxext-dev \
+            libxfixes-dev \
+            libxi-dev \
+            libxkbcommon-dev \
+            libxrandr-dev \
+            libxss-dev \
+            libxml2-utils \
+            ninja-build \
+            patchelf \
+            pkg-config \
+            policykit-1
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-release -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DOIT_FETCH_SDL3=ON
+
+      - name: Verify release version
+        if: github.ref_type == 'tag'
+        run: packaging/verify-release-version.sh build-release "$GITHUB_REF_NAME"
+
+      - name: Build and test
+        run: |
+          cmake --build build-release
+          ctest --test-dir build-release --output-on-failure
+
+      - name: Create DEB and TGZ packages
+        run: |
+          mkdir -p dist
+          cpack --config build-release/CPackConfig.cmake -G DEB -B dist
+          cpack --config build-release/CPackConfig.cmake -G TGZ -B dist
+
+      - name: Validate DEB package
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/*.deb)
+          [[ ${#packages[@]} -eq 1 ]]
+          dpkg-deb --info "${packages[0]}"
+          dpkg-deb --contents "${packages[0]}"
+          sudo apt-get install -y "${packages[0]}"
+          /usr/bin/oitctl --help
+
+      - name: Install linuxdeploy
+        run: |
+          curl --fail --location --retry 3 \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage \
+            --output linuxdeploy
+          chmod +x linuxdeploy
+          sudo mv linuxdeploy /usr/local/bin/linuxdeploy
+
+      - name: Create AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          OIT_FETCH_SDL3: "ON"
+          BUILD_DIR: build-release
+          APPDIR: build-release/AppDir
+          OUTPUT_DIR: dist
+        run: packaging/make-appimage.sh
+
+      - name: Validate AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/*.AppImage)
+          [[ ${#packages[@]} -eq 1 ]]
+          file "${packages[0]}"
+          chmod +x "${packages[0]}"
+
+          extract_dir="$(mktemp -d)"
+          cd "$extract_dir"
+          "$GITHUB_WORKSPACE/${packages[0]}" --appimage-extract
+          test -x squashfs-root/AppRun
+          test -x squashfs-root/usr/bin/oit-gui
+
+      - name: Upload Debian and portable packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-x86_64
+          path: |
+            dist/*.deb
+            dist/*.tar.gz
+            dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+
+  rpm:
+    name: Fedora RPM
+    runs-on: ubuntu-24.04
+    container: fedora:43
+
+    steps:
+      - name: Install base tools
+        run: dnf install -y findutils git tar gzip
+
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install build dependencies
+        run: |
+          dnf install -y \
+            SDL3-devel \
+            appstream \
+            bpftool \
+            clang \
+            cmake \
+            desktop-file-utils \
+            gcc-c++ \
+            libbpf-devel \
+            libudev-devel \
+            libxml2 \
+            ninja-build \
+            pkgconf-pkg-config \
+            polkit \
+            rpm-build \
+            systemd-devel \
+            vulkan-loader-devel
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-release -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr
+
+      - name: Verify release version
+        if: github.ref_type == 'tag'
+        run: packaging/verify-release-version.sh build-release "$GITHUB_REF_NAME"
+
+      - name: Build and test
+        run: |
+          cmake --build build-release
+          ctest --test-dir build-release --output-on-failure
+
+      - name: Create and validate RPM package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cpack --config build-release/CPackConfig.cmake -G RPM -B dist
+
+          shopt -s nullglob
+          packages=(dist/*.rpm)
+          [[ ${#packages[@]} -eq 1 ]]
+          rpm -qip "${packages[0]}"
+          rpm -qlp "${packages[0]}"
+          dnf install -y "${packages[0]}"
+          /usr/bin/oitctl --help
+
+      - name: Upload Fedora package
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-fedora-x86_64
+          path: dist/*.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub release
+    if: github.ref_type == 'tag'
+    needs:
+      - macos
+      - debian
+      - rpm
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download release packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create checksums
+        working-directory: dist
+        run: |
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' \
+            | sort -z \
+            | xargs -0 sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          artifacts=(dist/*)
+          [[ ${#artifacts[@]} -gt 1 ]]
+
+          version="${GITHUB_REF_NAME#v}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${artifacts[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${artifacts[@]}" \
+              --generate-notes \
+              --title "OIT $version" \
+              --verify-tag
+          fi

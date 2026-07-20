@@ -189,6 +189,13 @@ packaging/make-appimage.sh
 If `linuxdeploy` is installed, the helper emits an AppImage. Otherwise it leaves
 a populated AppDir under `build-appimage/AppDir`.
 
+Tags matching the CMake project version, such as `v0.1.0`, trigger
+`.github/workflows/release.yml`. The workflow builds macOS arm64/Intel DMGs,
+DEB, RPM, AppImage, and Linux TGZ packages, validates each format, generates
+`SHA256SUMS`, and publishes the files to the corresponding GitHub Release.
+Running the workflow manually builds and retains the artifacts without creating
+a release.
+
 ## Configuration
 
 Runtime preferences are stored under the user's configuration directory:
