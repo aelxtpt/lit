@@ -69,6 +69,9 @@
   directories, with launchd enable/disable actions for plist labels and
   validated plist editing for editable startup entries.
 - Socket inventory with process ownership through `libproc` fd inspection.
+- Independent native AppKit menu bar monitors for CPU, memory, GPU, and network,
+  with two-minute histories, top process/interface summaries, stale/error state,
+  resident window lifecycle, and local or SSH target awareness.
 
 ## Known Parity Gaps
 

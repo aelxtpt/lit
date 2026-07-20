@@ -829,6 +829,20 @@ void GuiState::draw_settings()
     ImGui::SliderInt("Refresh interval", &refresh_ms_, 250, 5000);
     ImGui::SliderFloat("UI scale", &ui_scale_, 0.75F, 2.0F, "%.2f");
     ImGui::TextDisabled("Restart OIT to apply UI scale changes.");
+#if defined(OIT_PLATFORM_MACOS)
+    ImGui::SeparatorText("macOS menu bar");
+    bool menu_bar_changed = false;
+    menu_bar_changed |= ImGui::Checkbox("CPU", &menubar_cpu_);
+    menu_bar_changed |= ImGui::Checkbox("Memory", &menubar_memory_);
+    menu_bar_changed |= ImGui::Checkbox("GPU", &menubar_gpu_);
+    menu_bar_changed |= ImGui::Checkbox("Network", &menubar_network_);
+    ImGui::Checkbox("Keep running when window closes", &keep_running_in_menubar_);
+    if (menu_bar_changed)
+    {
+        apply_macos_menu_bar_settings();
+    }
+#endif
+    ImGui::Separator();
     if (ImGui::Button("Save Preferences"))
     {
         save_config();

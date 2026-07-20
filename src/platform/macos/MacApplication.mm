@@ -127,6 +127,24 @@ void configure_macos_application()
     }
 }
 
+void set_macos_application_background_mode(bool background)
+{
+    @autoreleasepool
+    {
+        NSApplication* application = [NSApplication sharedApplication];
+        bool const elevated = std::getenv(elevated_gui_environment) != nullptr;
+        if (!elevated)
+        {
+            [application setActivationPolicy:background ? NSApplicationActivationPolicyAccessory
+                                                        : NSApplicationActivationPolicyRegular];
+        }
+        if (!background)
+        {
+            [application activateIgnoringOtherApps:YES];
+        }
+    }
+}
+
 bool set_macos_application_icon(std::filesystem::path const& path)
 {
     std::string const path_value = path.string();

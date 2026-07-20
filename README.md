@@ -36,6 +36,8 @@ GUI target is available.
 - Startup inventory for XDG autostart, systemd startup units, cron reboot
   entries, and macOS LaunchAgent/LaunchDaemon plists.
 - Network connection inventory with process ownership where supported.
+- Native macOS menu bar monitors for CPU, memory, GPU, and network telemetry,
+  following either the local Mac or the current SSH Linux target.
 - Disk workspace with mounts, devices, process I/O, manual usage analysis, and
   expandable largest-item trees where supported. Disk actions are platform
   specific; macOS supports filesystem sync and reports Linux-only actions as
@@ -205,7 +207,11 @@ Runtime preferences are stored under the user's configuration directory:
 ```
 
 The configuration stores window size, active tab, refresh interval, process
-view, startup view, network view, and related UI preferences.
+view, startup view, network view, and related UI preferences. On macOS, enable
+the independent CPU, Memory, GPU, and Network menu bar items under `Settings >
+macOS menu bar`. They are disabled by default. `Keep running when window closes`
+is enabled by default and takes effect only while at least one menu bar item is
+visible.
 
 ## Development
 

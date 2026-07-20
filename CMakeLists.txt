@@ -329,6 +329,8 @@ if(OIT_GUI_PLATFORM_SUPPORTED
       MACOSX_PACKAGE_LOCATION "Resources/icons")
     target_sources(oit-gui PRIVATE
       src/platform/macos/MacApplication.mm
+      src/platform/macos/MacMenuBar.mm
+      src/platform/macos/MacMenuBarContent.mm
       "${OIT_UI_FONT}"
       "${OIT_UI_FONT_LICENSE}"
       "${OIT_MACOS_BUNDLE_ICON}"

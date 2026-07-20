@@ -20,6 +20,7 @@
 #include "model/Snapshot.hpp"
 #if defined(OIT_PLATFORM_MACOS)
     #include "platform/macos/MacApplication.hpp"
+    #include "platform/macos/MacMenuBar.hpp"
 #endif
 
 #include <SDL3/SDL.h>
@@ -39,6 +40,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <sstream>
@@ -1718,6 +1720,10 @@ private:
     void record_history();
     void load_config();
     void save_config();
+#if defined(OIT_PLATFORM_MACOS)
+    void apply_macos_menu_bar_settings();
+    void handle_macos_menu_bar(SDL_Window* window, bool& done);
+#endif
     void add_event(std::string kind, std::string message, bool ok = true);
     [[nodiscard]] AppConfig current_config() const;
     void handle_shortcuts();
@@ -1813,6 +1819,15 @@ private:
     bool auto_refresh_ = true;
     int refresh_ms_ = 1000;
     float ui_scale_ = 1.15F;
+#if defined(OIT_PLATFORM_MACOS)
+    bool menubar_cpu_ = false;
+    bool menubar_memory_ = false;
+    bool menubar_gpu_ = false;
+    bool menubar_network_ = false;
+    bool keep_running_in_menubar_ = true;
+    MenuBarMetricsTracker menu_bar_metrics_tracker_;
+    std::unique_ptr<MacMenuBar> mac_menu_bar_;
+#endif
     std::chrono::steady_clock::time_point last_refresh_{};
     ConfigStore config_store_;
     std::string imgui_ini_path_;
@@ -1897,6 +1912,9 @@ GuiState::GuiState(GuiTargetConfig target_config)
     , startup_action_worker_(target_factory_)
     , disk_action_worker_(target_factory_)
     , service_details_worker_(target_factory_)
+#if defined(OIT_PLATFORM_MACOS)
+    , menu_bar_metrics_tracker_(target_config_.ssh_target.has_value())
+#endif
 {
 }
 
@@ -1910,6 +1928,13 @@ void GuiState::poll_worker()
         have_snapshot_ = true;
         last_refresh_ = std::chrono::steady_clock::now();
         record_history();
+#if defined(OIT_PLATFORM_MACOS)
+        auto const& menu_bar_metrics = menu_bar_metrics_tracker_.update(snapshot_, target_label_, last_refresh_);
+        if (mac_menu_bar_)
+        {
+            mac_menu_bar_->update(menu_bar_metrics);
+        }
+#endif
         for (auto const& event : snapshot_.process_events)
         {
             add_event("proc-events", process_event_message(event), true);
@@ -2074,6 +2099,13 @@ AppConfig GuiState::current_config() const
             break;
     }
     config.resolve_hostnames = resolve_hostnames_;
+#if defined(OIT_PLATFORM_MACOS)
+    config.menubar_cpu = menubar_cpu_;
+    config.menubar_memory = menubar_memory_;
+    config.menubar_gpu = menubar_gpu_;
+    config.menubar_network = menubar_network_;
+    config.keep_running_in_menubar = keep_running_in_menubar_;
+#endif
     return config;
 }
 
@@ -2137,9 +2169,68 @@ void GuiState::load_config()
         connection_view_mode_ = ConnectionViewMode::table;
     }
     resolve_hostnames_ = config.resolve_hostnames;
+#if defined(OIT_PLATFORM_MACOS)
+    menubar_cpu_ = config.menubar_cpu;
+    menubar_memory_ = config.menubar_memory;
+    menubar_gpu_ = config.menubar_gpu;
+    menubar_network_ = config.menubar_network;
+    keep_running_in_menubar_ = config.keep_running_in_menubar;
+    apply_macos_menu_bar_settings();
+#endif
     apply_saved_active_tab_ = true;
     add_event("config", "loaded " + config_store_.path().string(), true);
 }
+
+#if defined(OIT_PLATFORM_MACOS)
+void GuiState::apply_macos_menu_bar_settings()
+{
+    if (!mac_menu_bar_)
+    {
+        return;
+    }
+
+    mac_menu_bar_->apply_settings(MacMenuBarSettings{
+            menubar_cpu_, menubar_memory_, menubar_gpu_, menubar_network_});
+}
+
+void GuiState::handle_macos_menu_bar(SDL_Window* window, bool& done)
+{
+    if (!mac_menu_bar_)
+    {
+        return;
+    }
+
+    auto const worker_status = snapshot_worker_.status();
+    mac_menu_bar_->update_health(!auto_refresh_, refresh_ms_, worker_status.last_error);
+
+    MacMenuBarCommand const command = mac_menu_bar_->take_command();
+    if (command == MacMenuBarCommand::none)
+    {
+        return;
+    }
+    if (command == MacMenuBarCommand::refresh)
+    {
+        snapshot_worker_.request_refresh();
+        add_event("refresh", "menu bar refresh requested", true);
+        return;
+    }
+    if (command == MacMenuBarCommand::quit)
+    {
+        done = true;
+        return;
+    }
+    if (command == MacMenuBarCommand::settings)
+    {
+        active_tab_ = ActiveTab::settings;
+        apply_saved_active_tab_ = true;
+    }
+
+    set_macos_application_background_mode(false);
+    SDL_RestoreWindow(window);
+    SDL_ShowWindow(window);
+    SDL_RaiseWindow(window);
+}
+#endif
 
 void GuiState::save_config()
 {
@@ -2475,8 +2566,10 @@ void GuiState::draw()
     ImGui::Separator();
     if (ImGui::BeginTabBar("main-tabs", ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_FittingPolicyScroll))
     {
-        auto const tab_flags = [this](ActiveTab tab) {
-            return apply_saved_active_tab_ && active_tab_ == tab ? ImGuiTabItemFlags_SetSelected
+        ActiveTab const requested_tab = active_tab_;
+        bool const select_requested_tab = apply_saved_active_tab_;
+        auto const tab_flags = [requested_tab, select_requested_tab](ActiveTab tab) {
+            return select_requested_tab && requested_tab == tab ? ImGuiTabItemFlags_SetSelected
                                                                  : ImGuiTabItemFlags_None;
         };
 
@@ -2535,7 +2628,14 @@ void GuiState::draw()
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
-        apply_saved_active_tab_ = false;
+        if (select_requested_tab && active_tab_ != requested_tab)
+        {
+            active_tab_ = requested_tab;
+        }
+        else
+        {
+            apply_saved_active_tab_ = false;
+        }
     }
 
     draw_action_modal();
@@ -2571,6 +2671,8 @@ int GuiState::run()
     }
 #if defined(OIT_PLATFORM_MACOS)
     configure_macos_application();
+    mac_menu_bar_ = std::make_unique<MacMenuBar>();
+    apply_macos_menu_bar_settings();
 #endif
 
     float const ui_scale = ui_scale_from_env(ui_scale_);
@@ -2672,25 +2774,60 @@ int GuiState::run()
     bool done = false;
     while (!done)
     {
+#if defined(OIT_PLATFORM_MACOS)
+        bool quit_requested = false;
+        bool hidden_for_menu_bar = false;
+#endif
         SDL_Event event;
         while (SDL_PollEvent(&event))
         {
             ImGui_ImplSDL3_ProcessEvent(&event);
             if (event.type == SDL_EVENT_QUIT)
             {
+#if defined(OIT_PLATFORM_MACOS)
+                quit_requested = true;
+#else
                 done = true;
+#endif
             }
             if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(window))
             {
+#if defined(OIT_PLATFORM_MACOS)
+                if (keep_running_in_menubar_ && mac_menu_bar_ && mac_menu_bar_->has_visible_items())
+                {
+                    SDL_HideWindow(window);
+                    set_macos_application_background_mode(true);
+                    hidden_for_menu_bar = true;
+                }
+                else
+                {
+                    done = true;
+                }
+#else
                 done = true;
+#endif
             }
         }
 
-        poll_worker();
-
-        if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)
+#if defined(OIT_PLATFORM_MACOS)
+        if (quit_requested && !hidden_for_menu_bar)
         {
-            SDL_Delay(10);
+            done = true;
+        }
+#endif
+        poll_worker();
+#if defined(OIT_PLATFORM_MACOS)
+        handle_macos_menu_bar(window, done);
+#endif
+
+        if (done)
+        {
+            continue;
+        }
+
+        if (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN))
+        {
+            SDL_Delay(50);
             continue;
         }
 
@@ -2753,6 +2890,9 @@ int GuiState::run()
     disk_usage_worker_.stop();
     service_details_worker_.stop();
     hostname_resolver_.stop();
+#if defined(OIT_PLATFORM_MACOS)
+    mac_menu_bar_.reset();
+#endif
     ImGui_ImplVulkan_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImPlot::DestroyContext();
