@@ -133,6 +133,7 @@ jobs:
             libxkbcommon-dev \
             libxrandr-dev \
             libxss-dev \
+            libxtst-dev \
             libxml2-utils \
             ninja-build \
             patchelf \
