@@ -2903,6 +2903,10 @@ int GuiState::run()
     SDL_DestroyWindow(window);
     SDL_Quit();
 
+#if defined(OIT_PLATFORM_MACOS)
+    stop_macos_application();
+#endif
+
     if (elevation_requested_)
     {
         return relaunch_gui_as_administrator();

@@ -213,4 +213,18 @@ int wait_for_macos_elevated_gui(pid_t authorization_process)
     }
 }
 
+void stop_macos_application()
+{
+    @autoreleasepool
+    {
+        [NSApp stop:nil];
+        NSEvent* event = [NSApp nextEventMatchingMask:NSEventMaskAny
+                                            untilDate:[NSDate distantPast]
+                                               inMode:NSDefaultRunLoopMode
+                                              dequeue:NO];
+        (void)event;
+    }
+}
+
 } // namespace lt
+
