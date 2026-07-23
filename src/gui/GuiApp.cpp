@@ -2726,6 +2726,15 @@ int GuiState::run()
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_ShowWindow(window);
 
+#if defined(OIT_PLATFORM_MACOS)
+    set_macos_dock_reopen_handler([window] {
+        set_macos_application_background_mode(false);
+        SDL_RestoreWindow(window);
+        SDL_ShowWindow(window);
+        SDL_RaiseWindow(window);
+    });
+#endif
+
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImPlot::CreateContext();
@@ -2892,6 +2901,7 @@ int GuiState::run()
     hostname_resolver_.stop();
 #if defined(OIT_PLATFORM_MACOS)
     mac_menu_bar_.reset();
+    set_macos_dock_reopen_handler(nullptr);
 #endif
     ImGui_ImplVulkan_Shutdown();
     ImGui_ImplSDL3_Shutdown();

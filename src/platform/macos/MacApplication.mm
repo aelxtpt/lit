@@ -64,8 +64,63 @@ void activate_elevated_gui()
         return;
     }
 }
+lt::MacDockReopenCallback g_dock_reopen_handler = nullptr;
 
 } // namespace
+
+@interface OITAppDelegate : NSObject <NSApplicationDelegate>
+{
+    id<NSApplicationDelegate> sdl_delegate;
+}
+- (instancetype)initWithSDLDelegate:(id<NSApplicationDelegate>)delegate;
+@end
+
+@implementation OITAppDelegate
+
+- (instancetype)initWithSDLDelegate:(id<NSApplicationDelegate>)delegate
+{
+    self = [super init];
+    if (self != nil)
+    {
+        sdl_delegate = delegate;
+    }
+    return self;
+}
+
+- (BOOL)respondsToSelector:(SEL)aSelector
+{
+    if (aSelector == @selector(applicationShouldHandleReopen:hasVisibleWindows:))
+    {
+        return YES;
+    }
+    return [sdl_delegate respondsToSelector:aSelector];
+}
+
+- (BOOL)applicationShouldHandleReopen:(NSApplication*)sender hasVisibleWindows:(BOOL)hasVisibleWindows
+{
+    (void)sender;
+    (void)hasVisibleWindows;
+    if (g_dock_reopen_handler != nullptr)
+    {
+        g_dock_reopen_handler();
+    }
+    return YES;
+}
+
+- (NSMethodSignature*)methodSignatureForSelector:(SEL)aSelector
+{
+    return [static_cast<id>(sdl_delegate) methodSignatureForSelector:aSelector];
+}
+
+- (void)forwardInvocation:(NSInvocation*)anInvocation
+{
+    if (sdl_delegate != nil && [sdl_delegate respondsToSelector:[anInvocation selector]])
+    {
+        [anInvocation invokeWithTarget:sdl_delegate];
+    }
+}
+
+@end
 
 @interface OITElevatedGuiProxyDelegate : NSObject <NSApplicationDelegate>
 @end
@@ -116,15 +171,26 @@ void configure_macos_application()
     {
         configure_bundled_vulkan_driver();
 
-        if (std::getenv(elevated_gui_environment) == nullptr)
-        {
-            return;
-        }
-
         NSApplication* application = [NSApplication sharedApplication];
-        [application setActivationPolicy:NSApplicationActivationPolicyAccessory];
-        [application activateIgnoringOtherApps:YES];
+
+        // Wrap SDL3's existing application delegate so we can intercept
+        // applicationShouldHandleReopen:hasVisibleWindows: for dock icon clicks.
+        id<NSApplicationDelegate> sdl_delegate = [application delegate];
+        OITAppDelegate* oit_delegate = [[OITAppDelegate alloc] initWithSDLDelegate:sdl_delegate];
+        [application setDelegate:oit_delegate];
+        [oit_delegate release];
+
+        if (std::getenv(elevated_gui_environment) != nullptr)
+        {
+            [application setActivationPolicy:NSApplicationActivationPolicyAccessory];
+            [application activateIgnoringOtherApps:YES];
+        }
     }
+}
+
+void set_macos_dock_reopen_handler(MacDockReopenCallback handler)
+{
+    g_dock_reopen_handler = handler;
 }
 
 void set_macos_application_background_mode(bool background)
