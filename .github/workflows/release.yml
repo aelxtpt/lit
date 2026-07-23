@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+        with:
+          submodules: recursive
 
       - name: Install build dependencies
         run: brew install ninja sdl3 vulkan-loader molten-vk
@@ -96,6 +98,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+        with:
+          submodules: recursive
 
       - name: Install build dependencies
         run: |
@@ -225,7 +229,8 @@ jobs:
 
       - name: Check out source
         uses: actions/checkout@v6
-
+        with:
+          submodules: recursive
       - name: Install build dependencies
         run: |
           dnf install -y \
