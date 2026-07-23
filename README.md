@@ -8,24 +8,13 @@ GUI target is available.
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td><img src="screenshots/oit-processes.png" alt="Processes tab" width="400"></td>
-    <td><img src="screenshots/oit-performance.png" alt="Performance overview" width="400"></td>
-  </tr>
-  <tr>
-    <td align="center"><em>Processes &mdash; process table with CPU, memory, I/O</em></td>
-    <td align="center"><em>Performance &mdash; system overview, CPU, memory, disk, GPU</em></td>
-  </tr>
-  <tr>
-    <td><img src="screenshots/oit-network.png" alt="Network connections" width="400"></td>
-    <td></td>
-  </tr>
-  <tr>
-    <td align="center"><em>Network &mdash; connection inventory with process ownership</em></td>
-    <td></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="screenshots/oit-processes.png" alt="Processes tab" width="600">
+  <br>
+  <em>Processes — process table with CPU, memory, I/O, network, and file descriptors</em>
+</p>
+
+[More screenshots](screenshots/) — performance overview, network connections.
 
 ## Current Platform Status
 
