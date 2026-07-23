@@ -135,6 +135,7 @@ jobs:
             libxss-dev \
             libxtst-dev \
             libxml2-utils \
+            linux-tools-azure \
             ninja-build \
             patchelf \
             pkg-config \
