@@ -36,6 +36,10 @@ App::App(int argc, char** argv)
     {
         options_.process_limit = config_.process_limit;
     }
+    if (options_.show_kernel_processes == true)
+    {
+        options_.show_kernel_processes = config_.show_kernel_processes;
+    }
     if (options_.refresh_ms == 1000)
     {
         options_.refresh_ms = config_.refresh_ms;

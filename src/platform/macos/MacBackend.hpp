@@ -51,6 +51,7 @@ private:
 
     std::unordered_map<std::string, CpuCoreSample> previous_cpus_;
     std::unordered_map<std::string, DiskSample> previous_disks_;
+    mutable std::size_t proc_pidinfo_failures_ = 0;
     std::unordered_map<Pid, PreviousProcess> previous_processes_;
     std::chrono::steady_clock::time_point previous_at_{};
 };

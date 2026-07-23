@@ -31,6 +31,7 @@ struct CommandLineOptions
     std::string service_details_scope = "system";
     std::size_t service_details_journal_lines = 80;
     std::size_t process_limit = 30;
+    bool show_kernel_processes = true;
     int refresh_ms = 1000;
     std::vector<std::string> errors;
 };

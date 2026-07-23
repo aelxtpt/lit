@@ -17,6 +17,7 @@ struct SystemSnapshot
     std::vector<StartupEntry> startup_entries;
     std::vector<SocketInfo> connections;
     BpfRuntimeStatus bpf;
+    uint64_t pid_info_failures = 0;
     std::vector<ProcessEvent> process_events;
 };
 

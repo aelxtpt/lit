@@ -587,10 +587,15 @@ void GuiState::draw_processes()
         process_view_mode_ = ProcessViewMode::tree;
     }
 
+    auto const show_kernel = config_store_.load().show_kernel_processes;
     std::vector<ProcessRow const*> matching_rows;
     matching_rows.reserve(snapshot_.processes.size());
     for (auto const& row : snapshot_.processes)
     {
+        if (!show_kernel && row.info.is_kernel_thread)
+        {
+            continue;
+        }
         if (process_matches_filter(row, process_filter_))
         {
             matching_rows.push_back(&row);
@@ -636,6 +641,19 @@ void GuiState::draw_processes()
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::TextDisabled("Showing %zu of %zu processes", matching_rows.size(), snapshot_.processes.size());
+    if (snapshot_.pid_info_failures > 0)
+    {
+        ImGui::SameLine();
+        ImGui::TextColored(ui::status_color(false), "%llu PID read failures",
+                           static_cast<unsigned long long>(snapshot_.pid_info_failures));
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::BeginTooltip();
+            ImGui::Text("Some processes may be missing because proc_pidinfo() "
+                        "returned incomplete data. Refresh to retry.");
+            ImGui::EndTooltip();
+        }
+    }
     ImGui::SameLine();
     ImGui::TextDisabled("eBPF: disk %s, net %s",
                         bpf_collector_loaded(snapshot_.bpf, "disk_io") ? "on" : "off",

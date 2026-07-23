@@ -124,6 +124,10 @@ void UiRoot::render(SystemSnapshot const& snapshot, std::ostream& out, CommandLi
     for (std::size_t i = 0; i < limit; ++i)
     {
         auto const& row = snapshot.processes[i];
+        if (!options.show_kernel_processes && row.info.is_kernel_thread)
+        {
+            continue;
+        }
         ui::write_cell(out, std::to_string(row.info.pid), 8);
         ui::write_cell(out, pct(row.metrics.cpu_percent), 8);
         ui::write_cell(out, bytes(row.metrics.rss_bytes), 12);

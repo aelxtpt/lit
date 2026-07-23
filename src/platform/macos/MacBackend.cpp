@@ -233,20 +233,48 @@ std::string process_path(Pid pid)
 
 std::vector<Pid> all_pids()
 {
-    int bytes = proc_listallpids(nullptr, 0);
-    if (bytes <= 0)
+    // proc_listallpids returns a PID COUNT (already divided by sizeof(int) in XNU).
+    // Do NOT divide by sizeof(pid_t) — treat the return value as count directly.
+    std::size_t capacity = 2048;
+    std::vector<pid_t> pids;
+
+    for (int attempt = 0; attempt < 3; ++attempt)
     {
-        return {};
+        pids.resize(capacity);
+        int const bytes_buf = static_cast<int>(capacity * sizeof(pid_t));
+        int const count = proc_listallpids(pids.data(), bytes_buf);
+        if (count <= 0)
+        {
+            return {};
+        }
+        // If the returned count equals capacity, the buffer may have been
+        // too small (TOCTOU between the first and second calls, or system
+        // forks between our calls). Double and retry.
+        if (static_cast<std::size_t>(count) >= capacity)
+        {
+            capacity *= 2;
+            continue;
+        }
+        pids.resize(static_cast<std::size_t>(count));
+
+        std::vector<Pid> out;
+        out.reserve(pids.size());
+        for (pid_t const pid : pids)
+        {
+            if (pid > 0)
+            {
+                out.push_back(static_cast<Pid>(pid));
+            }
+        }
+        return out;
     }
 
-    std::vector<pid_t> pids(static_cast<std::size_t>(bytes) / sizeof(pid_t));
-    bytes = proc_listallpids(pids.data(), bytes);
-    if (bytes <= 0)
-    {
-        return {};
-    }
-
-    pids.resize(static_cast<std::size_t>(bytes) / sizeof(pid_t));
+    // Fallback: use whatever we have after exhausting retries
+    pids.resize(capacity);
+    int const bytes_buf = static_cast<int>(capacity * sizeof(pid_t));
+    int const count = proc_listallpids(pids.data(), bytes_buf);
+    if (count <= 0) return {};
+    pids.resize(static_cast<std::size_t>(count));
 
     std::vector<Pid> out;
     out.reserve(pids.size());
@@ -257,7 +285,6 @@ std::vector<Pid> all_pids()
             out.push_back(static_cast<Pid>(pid));
         }
     }
-
     return out;
 }
 
@@ -573,6 +600,9 @@ SystemSnapshot LocalMacBackend::sample(SampleOptions const& options)
                                "net_io: unavailable on macOS",
                                "disk_io: unavailable on macOS"};
 
+    snapshot.pid_info_failures = static_cast<uint64_t>(proc_pidinfo_failures_);
+    proc_pidinfo_failures_ = 0;
+
     previous_at_ = now;
     return snapshot;
 }
@@ -727,11 +757,15 @@ std::vector<ProcessInfo> LocalMacBackend::list_process_infos() const
 std::optional<ProcessInfo> LocalMacBackend::read_process_info(Pid pid) const
 {
     auto const bsd = read_bsd_info(pid);
-    auto const task = read_task_info(pid);
-    if (!bsd || !task)
+    if (!bsd)
     {
+        ++proc_pidinfo_failures_;
         return std::nullopt;
     }
+
+    auto const task = read_task_info(pid);
+    // Task info is optional — may fail on recent macOS under SIP/permission
+    // restrictions. BSD info alone provides PID, name, state, flags.
 
     ProcessInfo process;
     process.pid = static_cast<Pid>(bsd->pbi_pid);
@@ -749,14 +783,20 @@ std::optional<ProcessInfo> LocalMacBackend::read_process_info(Pid pid) const
     process.gid = bsd->pbi_gid;
     process.state = process_state(bsd->pbi_status);
     process.start_time_ticks = bsd->pbi_start_tvsec;
-    process.total_cpu_ticks = task->pti_total_user + task->pti_total_system;
-    process.rss_bytes = task->pti_resident_size;
-    process.vms_bytes = task->pti_virtual_size;
     process.fd_count = bsd->pbi_nfiles;
-    process.priority = task->pti_priority;
     process.nice = bsd->pbi_nice;
-    process.thread_count = task->pti_threadnum;
     process.is_kernel_thread = (bsd->pbi_flags & PROC_FLAG_SYSTEM) != 0;
+
+    if (task)
+    {
+        process.total_cpu_ticks = task->pti_total_user + task->pti_total_system;
+        process.rss_bytes = task->pti_resident_size;
+        process.vms_bytes = task->pti_virtual_size;
+        process.priority = task->pti_priority;
+        process.thread_count = task->pti_threadnum;
+    }
+    // else: total_cpu_ticks, rss_bytes, vms_bytes, priority, thread_count stay at 0
+
     if (auto const io = MacProcessDetailsProvider().read_io_counters(pid))
     {
         process.read_bytes = io->read_bytes;
