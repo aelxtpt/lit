@@ -1,6 +1,6 @@
 # chore: switch project license to MIT
 
-Commit anchor: `ae74071`
+Commit anchor: `c386032`
 Date: 2026-07-23
 
 ## Context
