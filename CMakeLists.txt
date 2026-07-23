@@ -51,6 +51,16 @@ set(OIT_CAN_BUILD_BPF_SKELETONS OFF)
 if(OIT_PLATFORM_LINUX)
   find_program(OIT_BPF_CLANG NAMES clang)
   find_program(OIT_BPFTOOL NAMES bpftool)
+  if(OIT_BPFTOOL AND EXISTS "/sys/kernel/btf/vmlinux")
+    execute_process(COMMAND ${OIT_BPFTOOL} btf dump file /sys/kernel/btf/vmlinux format c
+                    OUTPUT_QUIET ERROR_QUIET
+                    RESULT_VARIABLE OIT_BPFTOOL_TEST)
+    if(OIT_BPFTOOL_TEST)
+      message(STATUS "bpftool found but cannot dump BTF (exit ${OIT_BPFTOOL_TEST}); "
+                      "building without BPF skeletons")
+      set(OIT_BPFTOOL OIT_BPFTOOL-NOTFOUND CACHE PATH "" FORCE)
+    endif()
+  endif()
 
   set(OIT_BPF_TARGET_ARCH "")
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
