@@ -12,7 +12,7 @@ namespace lt
 
 enum class TargetOs
 {
-    linux,
+    Linux,
     macos,
     unsupported,
 };

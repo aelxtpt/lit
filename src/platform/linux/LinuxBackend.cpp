@@ -87,7 +87,7 @@ ActionResult run_linux_service_action(SystemdProvider const& systemd, TargetServ
 TargetIdentity LocalLinuxBackend::identity() const
 {
     return TargetIdentity{
-            TargetOs::linux,
+            TargetOs::Linux,
             "Linux",
             kernel_release(),
             linux_helpers::trim(linux_helpers::read_text_file("/proc/sys/kernel/hostname").value_or("")),

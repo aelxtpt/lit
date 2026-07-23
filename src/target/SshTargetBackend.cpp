@@ -307,7 +307,7 @@ SshTargetBackend::SshTargetBackend(std::string ssh_target, std::string remote_oi
 
 TargetIdentity SshTargetBackend::identity() const
 {
-    return TargetIdentity{TargetOs::linux, "Remote Linux", "", ssh_target_, false};
+    return TargetIdentity{TargetOs::Linux, "Remote Linux", "", ssh_target_, false};
 }
 
 TargetCapabilities SshTargetBackend::capabilities() const

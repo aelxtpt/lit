@@ -61,7 +61,7 @@ std::string target_os_name(TargetOs os)
 {
     switch (os)
     {
-        case TargetOs::linux:
+        case TargetOs::Linux:
             return "Linux";
         case TargetOs::macos:
             return "macOS";
