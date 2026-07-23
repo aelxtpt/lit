@@ -170,7 +170,7 @@ jobs:
           [[ ${#packages[@]} -eq 1 ]]
           dpkg-deb --info "${packages[0]}"
           dpkg-deb --contents "${packages[0]}"
-          sudo apt-get install -y "${packages[0]}"
+          sudo apt-get install -y "$GITHUB_WORKSPACE/${packages[0]}"
           /usr/bin/oitctl --help
 
       - name: Install linuxdeploy
