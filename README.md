@@ -228,6 +228,20 @@ CCACHE_DISABLE=1 ctest --test-dir build --output-on-failure
 Do not commit generated build directories, local runtime files, CPack artifacts,
 or temporary disk I/O test files.
 
+### eBPF collectors (Linux only)
+
+Pre-built OIT Linux packages are distributed without eBPF support. To build OIT
+with eBPF process, network, and disk I/O collectors, compile on your own machine
+with the required dependencies:
+
+- `libbpf-dev` (Debian/Ubuntu) or `libbpf-devel` (Fedora)
+- `clang` (for BPF bytecode compilation)
+- `bpftool` (for BTF dump and skeleton generation)
+- Linux kernel with BTF support (`/sys/kernel/btf/vmlinux`)
+
+Then configure with `cmake` as usual — the build system detects the dependencies
+and enables BPF skeleton generation automatically.
+
 ## License
 
 OIT is released under the MIT License. See `LICENSE`.

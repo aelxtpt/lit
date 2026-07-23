@@ -113,7 +113,6 @@ jobs:
             desktop-file-utils \
             file \
             libasound2-dev \
-            libbpf-dev \
             libdbus-1-dev \
             libdrm-dev \
             libegl1-mesa-dev \
@@ -241,7 +240,6 @@ jobs:
             cmake \
             desktop-file-utils \
             gcc-c++ \
-            libbpf-devel \
             libudev-devel \
             libxml2 \
             ninja-build \
