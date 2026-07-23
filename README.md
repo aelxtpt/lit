@@ -230,4 +230,4 @@ or temporary disk I/O test files.
 
 ## License
 
-OIT is released under the Apache License 2.0. See `LICENSE`.
+OIT is released under the MIT License. See `LICENSE`.
