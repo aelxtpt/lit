@@ -6,6 +6,27 @@ managing operating-system internals across supported target OS backends.
 OIT is written in C++23. The GUI uses Dear ImGui with SDL3 and Vulkan where the
 GUI target is available.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="screenshots/oit-processes.png" alt="Processes tab" width="400"></td>
+    <td><img src="screenshots/oit-performance.png" alt="Performance overview" width="400"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Processes &mdash; process table with CPU, memory, I/O</em></td>
+    <td align="center"><em>Performance &mdash; system overview, CPU, memory, disk, GPU</em></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/oit-network.png" alt="Network connections" width="400"></td>
+    <td></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Network &mdash; connection inventory with process ownership</em></td>
+    <td></td>
+  </tr>
+</table>
+
 ## Current Platform Status
 
 - Linux: local backend with process, performance, systemd, startup, network,
