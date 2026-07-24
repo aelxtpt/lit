@@ -1736,8 +1736,9 @@ private:
     void draw_process_tree_node(ProcessRow const* row,
                                 std::unordered_map<Pid, std::vector<ProcessRow const*>> const& children,
                                 std::unordered_set<Pid> const& visible_pids,
-                                std::unordered_set<Pid>& recursion_guard);
-    void draw_process_metric_cells(ProcessRow const& row);
+                                std::unordered_set<Pid>& recursion_guard,
+                                std::unordered_map<Pid, uint64_t> const& tree_rss);
+    void draw_process_metric_cells(ProcessRow const& row, uint64_t rss_override = 0);
     void draw_selected_process_panel(ImVec2 size);
     void draw_performance();
     void draw_disks();
@@ -1824,7 +1825,6 @@ private:
     bool menubar_memory_ = false;
     bool menubar_gpu_ = false;
     bool menubar_network_ = false;
-    bool keep_running_in_menubar_ = true;
     MenuBarMetricsTracker menu_bar_metrics_tracker_;
     std::unique_ptr<MacMenuBar> mac_menu_bar_;
 #endif
@@ -2104,7 +2104,6 @@ AppConfig GuiState::current_config() const
     config.menubar_memory = menubar_memory_;
     config.menubar_gpu = menubar_gpu_;
     config.menubar_network = menubar_network_;
-    config.keep_running_in_menubar = keep_running_in_menubar_;
 #endif
     return config;
 }
@@ -2174,7 +2173,6 @@ void GuiState::load_config()
     menubar_memory_ = config.menubar_memory;
     menubar_gpu_ = config.menubar_gpu;
     menubar_network_ = config.menubar_network;
-    keep_running_in_menubar_ = config.keep_running_in_menubar;
     apply_macos_menu_bar_settings();
 #endif
     apply_saved_active_tab_ = true;
@@ -2783,47 +2781,20 @@ int GuiState::run()
     bool done = false;
     while (!done)
     {
-#if defined(OIT_PLATFORM_MACOS)
-        bool quit_requested = false;
-        bool hidden_for_menu_bar = false;
-#endif
         SDL_Event event;
         while (SDL_PollEvent(&event))
         {
             ImGui_ImplSDL3_ProcessEvent(&event);
             if (event.type == SDL_EVENT_QUIT)
             {
-#if defined(OIT_PLATFORM_MACOS)
-                quit_requested = true;
-#else
                 done = true;
-#endif
             }
             if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(window))
             {
-#if defined(OIT_PLATFORM_MACOS)
-                if (keep_running_in_menubar_ && mac_menu_bar_ && mac_menu_bar_->has_visible_items())
-                {
-                    SDL_HideWindow(window);
-                    set_macos_application_background_mode(true);
-                    hidden_for_menu_bar = true;
-                }
-                else
-                {
-                    done = true;
-                }
-#else
                 done = true;
-#endif
             }
         }
 
-#if defined(OIT_PLATFORM_MACOS)
-        if (quit_requested && !hidden_for_menu_bar)
-        {
-            done = true;
-        }
-#endif
         poll_worker();
 #if defined(OIT_PLATFORM_MACOS)
         handle_macos_menu_bar(window, done);

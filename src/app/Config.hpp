@@ -28,7 +28,6 @@ struct AppConfig
     bool menubar_memory = false;
     bool menubar_gpu = false;
     bool menubar_network = false;
-    bool keep_running_in_menubar = true;
     std::vector<std::string> visible_process_columns;
 };
 

@@ -161,10 +161,6 @@ AppConfig ConfigStore::load() const
             {
                 config.menubar_network = parse_bool(value, config.menubar_network);
             }
-            else if (key == "keep_running_in_menubar")
-            {
-                config.keep_running_in_menubar = parse_bool(value, config.keep_running_in_menubar);
-            }
         }
         catch (...)
         {
@@ -202,7 +198,6 @@ void ConfigStore::save(AppConfig const& config) const
     out << "menubar_memory = " << (config.menubar_memory ? "true" : "false") << "\n";
     out << "menubar_gpu = " << (config.menubar_gpu ? "true" : "false") << "\n";
     out << "menubar_network = " << (config.menubar_network ? "true" : "false") << "\n";
-    out << "keep_running_in_menubar = " << (config.keep_running_in_menubar ? "true" : "false") << "\n";
 }
 
 } // namespace lt

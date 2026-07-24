@@ -176,7 +176,7 @@ void GuiState::draw_top_bar()
     }
 }
 
-void GuiState::draw_process_metric_cells(ProcessRow const& row)
+void GuiState::draw_process_metric_cells(ProcessRow const& row, uint64_t rss_override)
 {
     ImGui::TableSetColumnIndex(2);
     ImGui::TextUnformatted(row.info.user.c_str());
@@ -185,7 +185,8 @@ void GuiState::draw_process_metric_cells(ProcessRow const& row)
     ImGui::TableSetColumnIndex(4);
     ImGui::Text("%.1f", row.metrics.cpu_percent);
     ImGui::TableSetColumnIndex(5);
-    ImGui::TextUnformatted(format_bytes(row.metrics.rss_bytes).c_str());
+    uint64_t const rss = (rss_override > 0) ? rss_override : row.metrics.rss_bytes;
+    ImGui::TextUnformatted(format_bytes(rss).c_str());
     ImGui::TableSetColumnIndex(6);
     ImGui::TextUnformatted(format_bytes(row.metrics.read_bytes_per_sec).c_str());
     ImGui::TableSetColumnIndex(7);
@@ -201,7 +202,8 @@ void GuiState::draw_process_metric_cells(ProcessRow const& row)
 void GuiState::draw_process_tree_node(ProcessRow const* row,
                                       std::unordered_map<Pid, std::vector<ProcessRow const*>> const& children,
                                       std::unordered_set<Pid> const& visible_pids,
-                                      std::unordered_set<Pid>& recursion_guard)
+                                      std::unordered_set<Pid>& recursion_guard,
+                                      std::unordered_map<Pid, uint64_t> const& tree_rss)
 {
     if (row == nullptr || !visible_pids.contains(row->info.pid) || recursion_guard.contains(row->info.pid))
     {
@@ -241,7 +243,9 @@ void GuiState::draw_process_tree_node(ProcessRow const* row,
     {
         open_process_properties(row->info.pid);
     }
-    draw_process_metric_cells(*row);
+    auto const rss_it = tree_rss.find(row->info.pid);
+    uint64_t const display_rss = (rss_it != tree_rss.end()) ? rss_it->second : row->metrics.rss_bytes;
+    draw_process_metric_cells(*row, display_rss);
 
     if (open && has_visible_children && child_it != children.end())
     {
@@ -249,7 +253,7 @@ void GuiState::draw_process_tree_node(ProcessRow const* row,
         {
             if (child->info.pid != row->info.pid)
             {
-                draw_process_tree_node(child, children, visible_pids, recursion_guard);
+                draw_process_tree_node(child, children, visible_pids, recursion_guard, tree_rss);
             }
         }
         ImGui::TreePop();
@@ -401,11 +405,35 @@ void GuiState::draw_process_list(std::vector<ProcessRow const*> const& matching_
         }
     }
     sort_process_rows(roots);
+    std::unordered_map<Pid, uint64_t> tree_rss;
+    tree_rss.reserve(snapshot_.processes.size());
+    std::unordered_set<Pid> computing;
+    std::function<uint64_t(Pid)> compute_subtree;
+    compute_subtree = [&](Pid pid) -> uint64_t {
+        if (!computing.insert(pid).second) return 0;
+        auto it = by_pid.find(pid);
+        if (it == by_pid.end()) { computing.erase(pid); return 0; }
+        uint64_t total = it->second->metrics.rss_bytes;
+        auto const child_it = children.find(pid);
+        if (child_it != children.end()) {
+            for (auto const* child : child_it->second) {
+                if (child->info.pid != pid) {
+                    total += compute_subtree(child->info.pid);
+                }
+            }
+        }
+        tree_rss[pid] = total;
+        computing.erase(pid);
+        return total;
+    };
+    for (auto const* root : roots) {
+        compute_subtree(root->info.pid);
+    }
 
     std::unordered_set<Pid> recursion_guard;
     for (auto const* root : roots)
     {
-        draw_process_tree_node(root, children, visible_pids, recursion_guard);
+        draw_process_tree_node(root, children, visible_pids, recursion_guard, tree_rss);
     }
     ImGui::EndTable();
 }

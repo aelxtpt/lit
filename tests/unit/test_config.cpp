@@ -41,7 +41,6 @@ void saves_and_loads_gui_preferences()
     config.menubar_memory = true;
     config.menubar_gpu = true;
     config.menubar_network = true;
-    config.keep_running_in_menubar = false;
 
     store.save(config);
     auto const loaded = store.load();
@@ -64,7 +63,6 @@ void saves_and_loads_gui_preferences()
     require(loaded.menubar_memory, "menubar_memory did not round-trip");
     require(loaded.menubar_gpu, "menubar_gpu did not round-trip");
     require(loaded.menubar_network, "menubar_network did not round-trip");
-    require(!loaded.keep_running_in_menubar, "keep_running_in_menubar did not round-trip");
 
     std::filesystem::remove_all(dir);
 }
@@ -117,7 +115,6 @@ void menu_bar_defaults_are_opt_in()
     require(!config.menubar_memory, "memory menu bar widget should default to hidden");
     require(!config.menubar_gpu, "GPU menu bar widget should default to hidden");
     require(!config.menubar_network, "network menu bar widget should default to hidden");
-    require(config.keep_running_in_menubar, "menu bar residency should default to enabled");
 }
 
 } // namespace

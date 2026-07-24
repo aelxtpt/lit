@@ -219,9 +219,7 @@ Runtime preferences are stored under the user's configuration directory:
 The configuration stores window size, active tab, refresh interval, process
 view, startup view, network view, and related UI preferences. On macOS, enable
 the independent CPU, Memory, GPU, and Network menu bar items under `Settings >
-macOS menu bar`. They are disabled by default. `Keep running when window closes`
-is enabled by default and takes effect only while at least one menu bar item is
-visible.
+macOS menu bar`. They are disabled by default.
 
 ## Development
 

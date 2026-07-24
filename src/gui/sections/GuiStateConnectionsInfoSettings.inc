@@ -836,7 +836,6 @@ void GuiState::draw_settings()
     menu_bar_changed |= ImGui::Checkbox("Memory", &menubar_memory_);
     menu_bar_changed |= ImGui::Checkbox("GPU", &menubar_gpu_);
     menu_bar_changed |= ImGui::Checkbox("Network", &menubar_network_);
-    ImGui::Checkbox("Keep running when window closes", &keep_running_in_menubar_);
     if (menu_bar_changed)
     {
         apply_macos_menu_bar_settings();
