@@ -38,7 +38,8 @@
   performance, services, startup entries, connections, system information, and
   settings.
 - Disk workspace with devices, mounts, manual usage analysis, largest-items
-  ranking, expandable usage tree, top process I/O, and safe maintenance actions.
+  ranking, expandable usage tree, top process I/O, two-phase progress with
+  cancellation, and explained safe maintenance actions.
 - eBPF collector integration with CO-RE sources for network, process, and disk
   probes when libbpf, bpftool, clang, and kernel BTF are available, with a
   graceful fallback otherwise.

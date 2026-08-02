@@ -49,9 +49,11 @@ GUI target is available.
 - Native macOS menu bar monitors for CPU, memory, GPU, and network telemetry,
   following either the local Mac or the current SSH Linux target.
 - Disk workspace with mounts, devices, process I/O, manual usage analysis, and
-  expandable largest-item trees where supported. Disk actions are platform
-  specific; macOS supports filesystem sync and reports Linux-only actions as
-  unsupported.
+  expandable largest-item trees where supported. Usage analysis reports its
+  indexing/analyzing phase, current path, measurable percentage, and supports
+  cancellation. Maintenance controls explain their effects and platform limits
+  in tooltips. Disk actions are platform specific; macOS supports filesystem
+  sync and reports Linux-only actions as unsupported.
 - Global events tab with action history, timestamps, status, copy, and export.
 - Optional Linux eBPF collectors when libbpf, bpftool, clang, and kernel BTF are
   available.

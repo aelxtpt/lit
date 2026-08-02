@@ -1575,6 +1575,18 @@ void help_marker(char const* text)
     }
 }
 
+void item_tooltip(char const* text)
+{
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled))
+    {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 34.0F);
+        ImGui::TextUnformatted(text);
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+
 void table_header_tooltip(char const* text)
 {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))

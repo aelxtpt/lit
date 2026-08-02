@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -50,17 +51,38 @@ struct DiskUsageResult
     std::string message;
 };
 
+enum class DiskUsageProgressPhase
+{
+    idle,
+    indexing,
+    analyzing,
+    finalizing,
+};
+
+struct DiskUsageProgress
+{
+    DiskUsageProgressPhase phase = DiskUsageProgressPhase::idle;
+    std::string current_path;
+    uint64_t processed_entries = 0;
+    uint64_t total_entries = 0;
+};
+
+using DiskUsageProgressCallback = std::function<void(DiskUsageProgress const&)>;
+
 struct DiskUsageWorkerStatus
 {
     bool running = false;
     std::optional<std::string> mount_point;
     bool has_result = false;
     uint64_t generation = 0;
-    uint64_t scanned_entries = 0;
+    DiskUsageProgress progress;
+    bool cancel_requested = false;
     std::string last_error;
 };
 
-[[nodiscard]] DiskUsageResult scan_disk_usage(std::string const& mount_point, std::atomic_bool* cancel);
+[[nodiscard]] DiskUsageResult scan_disk_usage(std::string const& mount_point,
+                                              std::atomic_bool* cancel,
+                                              DiskUsageProgressCallback progress_callback = {});
 
 class DiskUsageWorker
 {
@@ -70,6 +92,7 @@ public:
     void start();
     void stop();
     void request(std::string mount_point);
+    void cancel();
 
     [[nodiscard]] bool try_consume(DiskUsageResult& out, uint64_t& seen_generation);
     [[nodiscard]] DiskUsageWorkerStatus status() const;
@@ -83,9 +106,9 @@ private:
     std::optional<std::string> requested_mount_;
     std::optional<std::string> scanning_mount_;
     DiskUsageResult latest_;
+    DiskUsageProgress progress_;
     std::atomic_bool cancel_{false};
     uint64_t generation_ = 0;
-    uint64_t progress_entries_ = 0;
     bool running_ = false;
     bool scanning_ = false;
     bool has_result_ = false;

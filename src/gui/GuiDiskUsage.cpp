@@ -18,6 +18,8 @@ namespace
 constexpr std::size_t kDiskUsageTopItemLimit = 500;
 constexpr std::size_t kDiskUsageMaxChildrenPerDirectory = 160;
 constexpr int kDiskUsageMaxDepth = 64;
+constexpr uint64_t kProgressPublishEntryInterval = 64;
+constexpr auto kProgressPublishTimeInterval = std::chrono::milliseconds(75);
 
 std::string path_display_name(std::filesystem::path const& path)
 {
@@ -70,13 +72,114 @@ void trim_top_usage_items(std::vector<DiskUsageItem>& items)
     items.resize(kDiskUsageTopItemLimit);
 }
 
+class DiskUsageProgressPublisher
+{
+public:
+    explicit DiskUsageProgressPublisher(DiskUsageProgressCallback callback)
+        : callback_(std::move(callback))
+    {
+    }
+
+    [[nodiscard]] bool enabled() const
+    {
+        return static_cast<bool>(callback_);
+    }
+
+    void publish(DiskUsageProgressPhase phase,
+                 std::filesystem::path const& path,
+                 uint64_t processed_entries,
+                 uint64_t total_entries,
+                 bool force = false)
+    {
+        if (!callback_)
+        {
+            return;
+        }
+
+        auto const now = std::chrono::steady_clock::now();
+        bool const enough_entries = processed_entries >= last_entries_ + kProgressPublishEntryInterval;
+        bool const enough_time = now - last_publish_ >= kProgressPublishTimeInterval;
+        if (!force && !enough_entries && !enough_time)
+        {
+            return;
+        }
+
+        callback_(DiskUsageProgress{phase, path.string(), processed_entries, total_entries});
+        last_entries_ = processed_entries;
+        last_publish_ = now;
+    }
+
+private:
+    DiskUsageProgressCallback callback_;
+    std::chrono::steady_clock::time_point last_publish_{};
+    uint64_t last_entries_ = 0;
+};
+
+struct DiskUsageIndexContext
+{
+    dev_t root_device = 0;
+    std::atomic_bool* cancel = nullptr;
+    DiskUsageProgressPublisher& progress;
+    uint64_t entries = 0;
+    bool cancelled = false;
+};
+
+bool index_cancelled(DiskUsageIndexContext const& context)
+{
+    return context.cancel != nullptr && context.cancel->load();
+}
+
+void index_usage_node(std::filesystem::path const& path, DiskUsageIndexContext& context, int depth)
+{
+    if (index_cancelled(context))
+    {
+        context.cancelled = true;
+        return;
+    }
+
+    if (depth > kDiskUsageMaxDepth)
+    {
+        return;
+    }
+
+    ++context.entries;
+    context.progress.publish(DiskUsageProgressPhase::indexing, path, context.entries, 0);
+
+    struct stat status{};
+    if (lstat(path.c_str(), &status) != 0 || status.st_dev != context.root_device)
+    {
+        return;
+    }
+
+    bool const directory = S_ISDIR(status.st_mode) && !S_ISLNK(status.st_mode);
+    if (!directory || depth >= kDiskUsageMaxDepth)
+    {
+        return;
+    }
+
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(
+                 path, std::filesystem::directory_options::skip_permission_denied, error);
+         !error && it != std::filesystem::directory_iterator();
+         it.increment(error))
+    {
+        index_usage_node(it->path(), context, depth + 1);
+        if (context.cancelled)
+        {
+            return;
+        }
+    }
+}
+
 struct DiskUsageScanContext
 {
     DiskUsageResult& result;
     dev_t root_device = 0;
     std::atomic_bool* cancel = nullptr;
     std::unordered_set<std::string> seen_hardlinks;
-    uint64_t progress_entries = 0;
+    DiskUsageProgressPublisher& progress;
+    uint64_t total_entries = 0;
+    uint64_t processed_entries = 0;
 };
 
 void record_usage_item(DiskUsageScanContext& context, DiskUsageNode const& node, int depth)
@@ -114,6 +217,12 @@ scan_usage_node(std::filesystem::path const& path, DiskUsageScanContext& context
         return std::nullopt;
     }
 
+    ++context.processed_entries;
+    context.progress.publish(DiskUsageProgressPhase::analyzing,
+                             path,
+                             context.processed_entries,
+                             context.total_entries);
+
     struct stat status{};
     if (lstat(path.c_str(), &status) != 0)
     {
@@ -133,7 +242,6 @@ scan_usage_node(std::filesystem::path const& path, DiskUsageScanContext& context
     }
 
     ++context.result.scanned_entries;
-    ++context.progress_entries;
 
     DiskUsageNode node;
     node.name = path_display_name(path);
@@ -220,11 +328,14 @@ scan_usage_node(std::filesystem::path const& path, DiskUsageScanContext& context
 
 } // namespace
 
-DiskUsageResult scan_disk_usage(std::string const& mount_point, std::atomic_bool* cancel)
+DiskUsageResult scan_disk_usage(std::string const& mount_point,
+                                std::atomic_bool* cancel,
+                                DiskUsageProgressCallback progress_callback)
 {
     DiskUsageResult result;
     result.mount_point = mount_point;
     auto const started = std::chrono::steady_clock::now();
+    DiskUsageProgressPublisher progress(std::move(progress_callback));
 
     std::filesystem::path const root_path(mount_point);
     struct stat root_status{};
@@ -235,10 +346,33 @@ DiskUsageResult scan_disk_usage(std::string const& mount_point, std::atomic_bool
         return result;
     }
 
-    DiskUsageScanContext context{result, root_status.st_dev, cancel, {}, 0};
-    if (auto root = scan_usage_node(root_path, context, 0))
+    uint64_t total_entries = 0;
+    if (progress.enabled())
     {
-        result.root = std::move(*root);
+        progress.publish(DiskUsageProgressPhase::indexing, root_path, 0, 0, true);
+        DiskUsageIndexContext index_context{root_status.st_dev, cancel, progress};
+        index_usage_node(root_path, index_context, 0);
+        total_entries = index_context.entries;
+        result.cancelled = index_context.cancelled;
+    }
+
+    DiskUsageScanContext context{result, root_status.st_dev, cancel, {}, progress, total_entries, 0};
+    if (!result.cancelled)
+    {
+        progress.publish(DiskUsageProgressPhase::analyzing, root_path, 0, total_entries, true);
+        if (auto root = scan_usage_node(root_path, context, 0))
+        {
+            result.root = std::move(*root);
+        }
+    }
+
+    if (!result.cancelled)
+    {
+        progress.publish(DiskUsageProgressPhase::finalizing,
+                         root_path,
+                         context.processed_entries,
+                         total_entries,
+                         true);
     }
 
     trim_top_usage_items(result.top_items);
@@ -313,6 +447,15 @@ void DiskUsageWorker::request(std::string mount_point)
     cv_.notify_all();
 }
 
+void DiskUsageWorker::cancel()
+{
+    std::lock_guard lock(mutex_);
+    if (scanning_)
+    {
+        cancel_.store(true);
+    }
+}
+
 bool DiskUsageWorker::try_consume(DiskUsageResult& out, uint64_t& seen_generation)
 {
     std::lock_guard lock(mutex_);
@@ -329,7 +472,8 @@ bool DiskUsageWorker::try_consume(DiskUsageResult& out, uint64_t& seen_generatio
 DiskUsageWorkerStatus DiskUsageWorker::status() const
 {
     std::lock_guard lock(mutex_);
-    return DiskUsageWorkerStatus{scanning_, scanning_mount_, has_result_, generation_, progress_entries_, last_error_};
+    return DiskUsageWorkerStatus{
+            scanning_, scanning_mount_, has_result_, generation_, progress_, scanning_ && cancel_.load(), last_error_};
 }
 
 void DiskUsageWorker::run_loop()
@@ -349,14 +493,17 @@ void DiskUsageWorker::run_loop()
             requested_mount_.reset();
             scanning_ = true;
             scanning_mount_ = mount_point;
-            progress_entries_ = 0;
+            progress_ = DiskUsageProgress{DiskUsageProgressPhase::indexing, mount_point, 0, 0};
             cancel_.store(false);
         }
 
         DiskUsageResult result;
         try
         {
-            result = scan_disk_usage(mount_point, &cancel_);
+            result = scan_disk_usage(mount_point, &cancel_, [this](DiskUsageProgress const& progress) {
+                std::lock_guard lock(mutex_);
+                progress_ = progress;
+            });
         }
         catch (std::exception const& error)
         {
@@ -374,8 +521,7 @@ void DiskUsageWorker::run_loop()
         {
             std::lock_guard lock(mutex_);
             latest_ = std::move(result);
-            progress_entries_ = latest_.scanned_entries;
-            last_error_ = latest_.ok ? std::string{} : latest_.message;
+            last_error_ = latest_.ok || latest_.cancelled ? std::string{} : latest_.message;
             has_result_ = true;
             scanning_ = false;
             scanning_mount_.reset();

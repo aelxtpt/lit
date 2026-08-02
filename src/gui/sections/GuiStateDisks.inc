@@ -320,6 +320,9 @@ void GuiState::draw_disk_usage_analysis(ImVec2 size)
     {
         request_disk_usage_analysis();
     }
+    item_tooltip("Read-only analysis of the selected mount. OIT first indexes entries to estimate the work, then "
+                 "totals allocated space and ranks the largest files and directories. Symlinks are not followed "
+                 "and nested filesystems are excluded.");
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(mount == nullptr);
@@ -327,18 +330,77 @@ void GuiState::draw_disk_usage_analysis(ImVec2 size)
     {
         ImGui::SetClipboardText(mount->mount_point.c_str());
     }
+    item_tooltip("Copies the selected mount path to the clipboard.");
     ImGui::EndDisabled();
-    if (running && status.mount_point)
+
+    if (running)
     {
         ImGui::SameLine();
-        ImGui::TextDisabled("scanning %s...", status.mount_point->c_str());
+        ImGui::BeginDisabled(status.cancel_requested);
+        if (ui::button("Cancel", ui::Tone::danger))
+        {
+            disk_usage_worker_.cancel();
+        }
+        item_tooltip("Stops after the current filesystem operation. Partial results are discarded.");
+        ImGui::EndDisabled();
+
+        char const* phase_label = "Preparing analysis";
+        float progress_fraction = 0.0F;
+        char progress_overlay[160]{};
+        if (status.cancel_requested)
+        {
+            phase_label = "Cancelling analysis";
+            std::snprintf(progress_overlay, sizeof(progress_overlay), "Cancelling...");
+        }
+        else if (status.progress.phase == DiskUsageProgressPhase::indexing)
+        {
+            phase_label = "Indexing entries to estimate the work";
+            std::snprintf(progress_overlay,
+                          sizeof(progress_overlay),
+                          "Indexing | %llu entries found",
+                          static_cast<unsigned long long>(status.progress.processed_entries));
+        }
+        else if (status.progress.phase == DiskUsageProgressPhase::analyzing)
+        {
+            double const ratio = status.progress.total_entries == 0
+                                         ? 0.0
+                                         : static_cast<double>(status.progress.processed_entries) /
+                                                   static_cast<double>(status.progress.total_entries);
+            progress_fraction = static_cast<float>(std::clamp(ratio, 0.0, 1.0));
+            int const percent = static_cast<int>(std::lround(progress_fraction * 100.0F));
+            phase_label = "Calculating allocated usage";
+            std::snprintf(progress_overlay,
+                          sizeof(progress_overlay),
+                          "%d%% | %llu / %llu entries",
+                          percent,
+                          static_cast<unsigned long long>(status.progress.processed_entries),
+                          static_cast<unsigned long long>(status.progress.total_entries));
+        }
+        else if (status.progress.phase == DiskUsageProgressPhase::finalizing)
+        {
+            progress_fraction = 1.0F;
+            phase_label = "Finalizing largest-item ranking";
+            std::snprintf(progress_overlay, sizeof(progress_overlay), "100%% | finalizing results");
+        }
+
+        ImGui::Spacing();
+        ImGui::TextUnformatted(phase_label);
+        ImGui::ProgressBar(progress_fraction, ImVec2(-1.0F, 0.0F), progress_overlay);
+        if (!status.progress.current_path.empty())
+        {
+            ImGui::TextWrapped("Current: %s", status.progress.current_path.c_str());
+            item_tooltip(status.progress.current_path.c_str());
+        }
     }
 
     bool const has_result = !disk_usage_result_.mount_point.empty();
     if (!has_result)
     {
-        ImGui::Separator();
-        ImGui::TextDisabled("No analysis result yet.");
+        if (!running)
+        {
+            ImGui::Separator();
+            ImGui::TextDisabled("No analysis result yet.");
+        }
         ui::end_panel();
         return;
     }
@@ -346,7 +408,8 @@ void GuiState::draw_disk_usage_analysis(ImVec2 size)
     if (!disk_usage_result_.ok)
     {
         ImGui::Separator();
-        ImGui::TextColored(ui::status_color(false), "%s", disk_usage_result_.message.c_str());
+        ImVec4 const color = disk_usage_result_.cancelled ? ui::palette().warning : ui::status_color(false);
+        ImGui::TextColored(color, "%s", disk_usage_result_.message.c_str());
         ui::end_panel();
         return;
     }
@@ -697,16 +760,24 @@ void GuiState::draw_disks()
     {
         request_disk_action(DiskAction::sync_all);
     }
+    item_tooltip("Flushes pending filesystem writes from operating-system memory to storage. This improves write "
+                 "safety before maintenance or removal; it does not free disk space.");
     ImGui::SameLine();
     if (ui::button("Trim SSDs", ui::Tone::success))
     {
         request_disk_action(DiskAction::trim_ssds);
     }
+    item_tooltip("Linux only. Runs fstrim on supported mounted filesystems to tell SSDs which blocks are no longer "
+                 "in use. This helps the drive manage performance and wear, does not delete files, and may require "
+                 "administrator authorization.");
     ImGui::SameLine();
     if (ui::button("Drop Caches", ui::Tone::warning))
     {
         request_disk_action(DiskAction::drop_caches);
     }
+    item_tooltip("Linux only. Flushes writes, then asks the kernel to release filesystem page cache, dentries, and "
+                 "inodes. It does not delete files, but performance can temporarily drop while caches warm again. "
+                 "Administrator authorization is required.");
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(selected_mount() == nullptr || disk_usage_worker_.status().running);
@@ -714,6 +785,8 @@ void GuiState::draw_disks()
     {
         request_disk_usage_analysis();
     }
+    item_tooltip("Read-only scan of the selected mount. OIT indexes entries for measurable progress, then totals "
+                 "allocated space without following symlinks or crossing into nested filesystems.");
     ImGui::EndDisabled();
     if (disk_busy && disk_status.action)
     {
@@ -792,4 +865,3 @@ void GuiState::draw_disks()
         draw_selected_disk_panel(ImVec2(0.0F, panel_height));
     }
 }
-

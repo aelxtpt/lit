@@ -130,7 +130,22 @@ void GuiState::draw_top_bar()
         {
             ImGui::SameLine();
         }
-        ImGui::TextDisabled("analysis: %s", disk_usage_status.mount_point->c_str());
+        if (disk_usage_status.progress.phase == DiskUsageProgressPhase::analyzing &&
+            disk_usage_status.progress.total_entries > 0)
+        {
+            double const ratio = static_cast<double>(disk_usage_status.progress.processed_entries) /
+                                 static_cast<double>(disk_usage_status.progress.total_entries);
+            int const percent = static_cast<int>(std::lround(std::clamp(ratio, 0.0, 1.0) * 100.0));
+            ImGui::TextDisabled("analysis: %d%% %s", percent, disk_usage_status.mount_point->c_str());
+        }
+        else if (disk_usage_status.progress.phase == DiskUsageProgressPhase::finalizing)
+        {
+            ImGui::TextDisabled("analysis: finalizing %s", disk_usage_status.mount_point->c_str());
+        }
+        else
+        {
+            ImGui::TextDisabled("analysis: indexing %s", disk_usage_status.mount_point->c_str());
+        }
     }
 
     int const metric_columns = content_width >= 1100.0F ? 5 : (content_width >= 720.0F ? 3 : 1);
